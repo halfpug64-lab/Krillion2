@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Outlier">
+<meta name="theme-color" content="#0b1030">
+<title>Outlier</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+
+<header class="topbar">
+  <button class="brand" id="homeBtn" aria-label="Home">Outlier</button>
+  <div class="gauge" aria-label="Altitude">
+    <div class="gauge-track"><div class="gauge-fill" id="gaugeFill"></div><span class="rocket" id="rocket">🚀</span></div>
+    <span class="gauge-label" id="gaugeLabel">0 km</span>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- HOME -->
+  <section class="screen" id="screenHome">
+    <div class="card hero">
+      <p class="eyebrow" id="dayLabel">Launch #1</p>
+      <h1>Outlier</h1>
+      <p class="lede">Seven prompts. 25 seconds each. Any correct answer counts, but the <b>rarer</b> your answer, the higher your rocket climbs.</p>
+      <div class="actions">
+        <button class="btn primary" id="playDaily">Launch today's flight</button>
+        <button class="btn ghost" id="playPractice">Practice flight</button>
+      </div>
+      <p class="small" id="dailyNote"></p>
+    </div>
+
+    <div class="card">
+      <h2>How scoring works</h2>
+      <ul class="tierlist" id="tierLegend"></ul>
+      <p class="small">You can keep guessing until the timer runs out. Wrong guesses don't cost you anything, and small typos are forgiven. Max altitude is 700 km.</p>
+    </div>
+
+    <div class="card" id="statsCard">
+      <h2>Your stats</h2>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen hidden" id="screenGame">
+    <div class="card play">
+      <div class="playhead">
+        <span class="eyebrow" id="roundLabel">Prompt 1 of 7</span>
+        <span class="timer-num" id="timerNum">25</span>
+      </div>
+      <div class="timer"><div class="timer-fill" id="timerFill"></div></div>
+      <h2 class="prompt" id="promptText">…</h2>
+
+      <form id="guessForm" autocomplete="off">
+        <input id="guessInput" type="text" inputmode="text" enterkeyhint="go"
+               autocapitalize="off" autocorrect="off" spellcheck="false"
+               placeholder="Type an answer" aria-label="Your answer">
+        <button class="btn primary" type="submit">Go</button>
+      </form>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+      <button class="btn link" id="giveUp" type="button">Skip this one</button>
+
+      <div class="reveal hidden" id="reveal">
+        <div class="result" id="resultBox"></div>
+        <div class="others" id="othersBox"></div>
+        <button class="btn primary wide" id="nextBtn" type="button">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section class="screen hidden" id="screenEnd">
+    <div class="card hero">
+      <p class="eyebrow" id="endLabel">Launch #1 complete</p>
+      <div class="bigscore"><span id="endKm">0</span><small>km</small></div>
+      <p class="rank" id="endRank">Grounded</p>
+      <div class="grid" id="endGrid"></div>
+      <div class="actions">
+        <button class="btn primary" id="shareBtn">Share result</button>
+        <button class="btn ghost" id="againBtn">Practice flight</button>
+      </div>
+      <p class="small" id="shareNote"></p>
+    </div>
+    <div class="card">
+      <h2>Flight log</h2>
+      <ol class="log" id="endLog"></ol>
+    </div>
+  </section>
+
+</main>
+
+<script src="questions.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
