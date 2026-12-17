@@ -7,9 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Core Sample">
-<meta name="theme-color" content="#1c130f">
+<meta name="theme-color" content="#1d1838">
 <title>Core Sample</title>
-<meta name="claude:search" content="Core Sample is a daily trivia game: seven open-ended prompts, 25 seconds each, one answer per prompt, and rarer correct answers score more. Every point drills your rig 10 meters deeper through an animated cross-section of rock layers, with dust, sound effects and gems that burst out to show how rare each answer was. Similar to rare-answer trivia games like Pointless.">
+<meta name="claude:search" content="Core Sample is a daily trivia game: seven open-ended prompts, 25 seconds each, one answer per prompt, and rarer correct answers score more. Your answer sinks as a rock chunk to its rarity line and a drill follows it down through an animated full-screen cross-section of rock layers, with a depth and score HUD, a countdown ring, gems and sound effects. Similar to rare-answer trivia games like Pointless.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
@@ -17,64 +17,78 @@
 </head>
 <body>
 
-<header class="top">
-  <button class="brand" id="homeBtn" aria-label="Home">Core Sample</button>
-  <div class="topright">
-    <span class="daytag" id="dayTag">Dig #1</span>
-    <button class="sound" id="soundBtn" aria-label="Sound on" aria-pressed="true"></button>
-  </div>
-</header>
+<!-- Full-screen drill scene behind everything -->
+<div id="core" aria-hidden="true">
+  <div id="coreInner"></div>
+</div>
+<div class="banner hidden" id="banner" aria-live="polite"></div>
+<div class="toast" id="toast" aria-live="polite"></div>
 
-<div class="layout">
-  <!-- The drill cross-section: the game's picture, always on screen -->
-  <section class="core" id="core" aria-label="Drill depth">
-    <div class="core-inner" id="coreInner"></div>
-    <div class="toast" id="toast" aria-live="polite"></div>
-    <div class="readout">
-      <b id="depthNum">0 m</b>
-      <span id="layerName">Surface</span>
+<div id="ui">
+  <header class="hud">
+    <button class="icon" id="homeBtn" aria-label="Home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>
+    </button>
+    <div class="box" id="depthBox"><span>Depth</span><b id="depthNum">0 m</b></div>
+    <div class="mid">
+      <div class="brand" id="brand">Core Sample</div>
+      <div class="pips" id="pips"></div>
+      <span class="plabel" id="pipLabel"></span>
     </div>
-  </section>
+    <div class="box right" id="scoreBox"><span>Score</span><b id="scoreNum">0</b></div>
+    <button class="icon" id="soundBtn" aria-label="Sound on" aria-pressed="true"></button>
+  </header>
 
-  <main class="console">
-
+  <main>
     <!-- HOME -->
     <section class="screen" id="screenHome">
-      <h1>Dig for the answer nobody else thought of</h1>
-      <p class="lede">Seven prompts, 25 seconds each, one answer per prompt. Any correct answer counts, but rare ones are worth more. Every point drills you 10 m deeper.</p>
-      <div class="actions">
-        <button class="btn hot" id="playDaily">Start today's dig</button>
-        <button class="btn" id="playPractice">Practice dig</button>
+      <div class="card">
+        <p class="kicker" id="dayLabel">Dig #1</p>
+        <h1>Core Sample</h1>
+        <p class="lede">Seven prompts, 25 seconds each, one answer per prompt. Your answer sinks to its rarity line and the drill follows it down. Rare answers go deepest.</p>
+        <div class="actions">
+          <button class="btn hot" id="playDaily">Start today's dig</button>
+          <button class="btn" id="playPractice">Practice dig</button>
+        </div>
+        <p class="note" id="dailyNote"></p>
       </div>
-      <p class="note" id="dailyNote"></p>
-
-      <h2>What your answer turns up</h2>
-      <ul class="gems" id="gemLegend"></ul>
-
-      <h2>Your digs</h2>
-      <div class="stats" id="stats"></div>
+      <div class="card">
+        <h2>The rarity lines</h2>
+        <ul class="gems" id="gemLegend"></ul>
+      </div>
+      <div class="card">
+        <h2>Your digs</h2>
+        <div class="stats" id="stats"></div>
+      </div>
     </section>
 
     <!-- PLAY -->
     <section class="screen hidden" id="screenGame">
-      <div class="playhead">
-        <span id="roundLabel">Prompt 1 of 7</span>
-        <span class="secs" id="timerNum">25</span>
+      <div class="card ask" id="ask">
+        <p class="kicker" id="roundLabel">Prompt 1 of 7</p>
+        <h2 class="prompt" id="promptText">…</h2>
+        <p class="hint">▾ rarer answers drill deeper ▾</p>
       </div>
-      <div class="fuse"><div class="fuse-fill" id="timerFill"></div><span class="spark" id="spark"></span></div>
-      <h2 class="prompt" id="promptText">…</h2>
-      <div class="countdown hidden" id="countdown" aria-live="assertive"></div>
-
-      <form id="guessForm" autocomplete="off">
-        <input id="guessInput" type="text" inputmode="text" enterkeyhint="go"
-               autocapitalize="off" autocorrect="off" spellcheck="false"
-               placeholder="Your one answer" aria-label="Your answer">
-        <button class="btn hot" type="submit">Drill</button>
-      </form>
-      <div class="feedback" id="feedback" aria-live="polite"></div>
-      <button class="btn quiet" id="giveUp" type="button">Pass on this one</button>
-
-      <div class="reveal hidden" id="reveal">
+      <div class="answer" id="answerRow">
+        <p class="feedback" id="feedback" aria-live="polite"></p>
+        <div class="answer-line">
+          <div class="ring" aria-label="Seconds left">
+            <svg width="54" height="54" viewBox="0 0 54 54">
+              <circle cx="27" cy="27" r="23" fill="rgba(15,10,8,.8)" stroke="#3b2a22" stroke-width="5"/>
+              <circle id="ringArc" cx="27" cy="27" r="23" fill="none" stroke="#e9b872" stroke-width="5" stroke-linecap="round" transform="rotate(-90 27 27)" stroke-dasharray="144.5" stroke-dashoffset="0"/>
+            </svg>
+            <b id="timerNum">25</b>
+          </div>
+          <form id="guessForm" autocomplete="off">
+            <input id="guessInput" type="text" inputmode="text" enterkeyhint="go"
+                   autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="Type one answer" aria-label="Your answer">
+            <button class="btn hot" type="submit">Drill</button>
+          </form>
+        </div>
+        <button class="quiet" id="giveUp" type="button">Pass on this one</button>
+      </div>
+      <div class="card reveal hidden" id="reveal">
         <div class="find" id="resultBox"></div>
         <div class="others" id="othersBox"></div>
         <button class="btn hot wide" id="nextBtn" type="button">Next prompt</button>
@@ -83,19 +97,22 @@
 
     <!-- END -->
     <section class="screen hidden" id="screenEnd">
-      <p class="kicker" id="endLabel">Dig #1 log</p>
-      <div class="big"><span id="endDepth">0</span><small>m</small></div>
-      <p class="rank"><span id="endRank">Barely broke ground</span> · <span id="endPts">0</span> pts</p>
-      <div class="curve" id="curve" aria-label="Depth after each prompt"></div>
-      <div class="actions">
-        <button class="btn hot" id="shareBtn">Copy result</button>
-        <button class="btn" id="againBtn">Practice dig</button>
+      <div class="card">
+        <p class="kicker" id="endLabel">Dig #1 log</p>
+        <div class="big"><span id="endDepth">0</span><small>m</small></div>
+        <p class="rank"><span id="endRank">Barely broke ground</span> · <span id="endPts">0</span> pts</p>
+        <div class="curve" id="curve" aria-label="Depth after each prompt"></div>
+        <div class="actions">
+          <button class="btn hot" id="shareBtn">Copy result</button>
+          <button class="btn" id="againBtn">Practice dig</button>
+        </div>
+        <p class="note" id="shareNote"></p>
       </div>
-      <p class="note" id="shareNote"></p>
-      <h2>Dig log</h2>
-      <ol class="log" id="endLog"></ol>
+      <div class="card">
+        <h2>Dig log</h2>
+        <ol class="log" id="endLog"></ol>
+      </div>
     </section>
-
   </main>
 </div>
 

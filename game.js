@@ -426,136 +426,191 @@
     }
   }
 
-  // ================= The drill cross-section =================
+  // ================= The drill scene (fills the screen) =================
   const core = $("core"), coreInner = $("coreInner");
-  const SURF = 120;      // px of sky above ground
-  const PX_PER_M = 0.12;
-  const yFor = (m) => SURF + m * PX_PER_M;
+  const SKY = 1400;      // px of sky above the ground, so the camera can sit low at the surface
+  const PX_PER_M = 0.3;
+  const yFor = (m) => SKY + m * PX_PER_M;
+  const SKY_STOPS = [[0, "#1b2340"], [0.62, "#b8604a"], [1, "#ffcf8f"]];
+  const wideMQ = window.matchMedia("(min-width: 720px) and (orientation: landscape)");
   const view = {
-    cur: 0, tween: null, gems: [], shown: 0, off: 0, shakeX: 0, shakeY: 0, shakeBoost: 0,
-    spin: 0, drilling: false, layer: -1, w: 0, cx: 0, H: 0, clouds: [], els: null,
+    cur: 0, tween: null, gems: [], shown: 0, off: 0, anchor: null, shakeX: 0, shakeY: 0, shakeBoost: 0,
+    spin: 0, drilling: false, layer: -1, w: 0, sceneW: 0, cx: 0, H: 0, clouds: [], els: null,
+    chunk: null, screen: "home", edgeKey: "",
   };
+
+  function mixHex(a, b, t) {
+    const pa = [1, 3, 5].map((i) => parseInt(a.substr(i, 2), 16));
+    const pb = [1, 3, 5].map((i) => parseInt(b.substr(i, 2), 16));
+    return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  }
+  function skyAt(y) {
+    const f = Math.max(0, Math.min(1, y / SKY));
+    for (let i = 1; i < SKY_STOPS.length; i++) {
+      const [f0, c0] = SKY_STOPS[i - 1], [f1, c1] = SKY_STOPS[i];
+      if (f <= f1) return mixHex(c0, c1, (f - f0) / (f1 - f0));
+    }
+    return SKY_STOPS[SKY_STOPS.length - 1][1];
+  }
 
   function drawCore() {
     const w = core.clientWidth;
     if (!w) return;
+    const wide = wideMQ.matches;
+    const mainLeft = document.querySelector("main").getBoundingClientRect().left;
+    const sceneW = wide ? Math.max(260, Math.round(mainLeft - 10)) : w;
     const H = Math.round(yFor(BOTTOM_M));
     const rand = mulberry32(42);
-    const cx = Math.round(w * 0.42);
+    const cx = Math.round(sceneW * 0.46);
     const wave = (y0, amp, ph) => {
       const pts = [];
-      for (let x = 0; x <= w + 20; x += 20) {
-        pts.push(`${x},${(y0 + Math.sin(x / 55 + ph) * amp + (rand() - 0.5) * 3).toFixed(1)}`);
-      }
+      for (let x = 0; x <= w + 20; x += 20) pts.push(`${x},${(y0 + Math.sin(x / 55 + ph) * amp + (rand() - 0.5) * 3).toFixed(1)}`);
       return pts;
     };
 
-    let s = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cross-section of rock layers with a drill">
+    let s = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a4b"/><stop offset="1" stop-color="#ffd9a0"/></linearGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">${SKY_STOPS.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>
         <radialGradient id="glow" cx="0.5" cy="1" r="0.9"><stop offset="0" stop-color="#ffb02e"/><stop offset="0.35" stop-color="#ff4d12"/><stop offset="1" stop-color="#4a1409" stop-opacity="0"/></radialGradient>
         <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e989f"/><stop offset="0.5" stop-color="#e7edf0"/><stop offset="1" stop-color="#7c858b"/></linearGradient>
-        <clipPath id="bitClip"><path d="M-10 -4 H10 L0 22 Z"/></clipPath>
+        <clipPath id="bitClip"><path d="M-10 -26 H10 L0 0 Z"/></clipPath>
       </defs>
-      <rect width="${w}" height="${SURF + 10}" fill="url(#sky)"/>
-      <circle class="sun-glow" cx="${w * 0.8}" cy="46" r="30" fill="#fff1d2" opacity="0.5"/>
-      <circle cx="${w * 0.8}" cy="46" r="20" fill="#fff1d2"/>
+      <rect width="${w}" height="${SKY + 10}" fill="url(#sky)"/>`;
+    // Stars high up in the evening sky.
+    for (let k = 0; k < Math.round(w / 12); k++) {
+      s += `<circle cx="${(rand() * w).toFixed(1)}" cy="${(rand() * SKY * 0.5).toFixed(1)}" r="${(0.5 + rand()).toFixed(2)}" fill="#fff" opacity="${(0.3 + rand() * 0.6).toFixed(2)}"/>`;
+    }
+    s += `<circle class="sun-glow" cx="${sceneW * 0.8}" cy="${SKY - 70}" r="34" fill="#fff1d2" opacity="0.5"/>
+      <circle cx="${sceneW * 0.8}" cy="${SKY - 70}" r="23" fill="#fff1d2"/>
       <g id="cloudsG"></g>
-      <path d="M0 ${SURF - 18} Q ${w * 0.2} ${SURF - 46} ${w * 0.45} ${SURF - 20} T ${w} ${SURF - 30} V ${SURF + 4} H 0 Z" fill="#b5653a" opacity="0.55"/>`;
+      <path d="M0 ${SKY - 18} Q ${w * 0.2} ${SKY - 52} ${w * 0.45} ${SKY - 22} T ${w} ${SKY - 34} V ${SKY + 4} H 0 Z" fill="#a85a38" opacity="0.6"/>`;
 
-    // Rock layers, each a wavy band running down to the bottom.
     LAYERS.forEach((L, i) => {
       const y0 = yFor(L.top);
-      const top = i === 0 ? wave(SURF, 2, 0) : wave(y0, 7, i * 1.7);
+      const top = i === 0 ? wave(SKY, 2, 0) : wave(y0, 8, i * 1.7);
       s += `<path d="M0,${H} L${top.join(" L")} L${w + 20},${H} Z" fill="${L.color}"/>`;
       const y1 = i + 1 < LAYERS.length ? yFor(LAYERS[i + 1].top) : H;
-      const n = Math.round(((y1 - y0) * w) / 1400);
+      const n = Math.round(((y1 - y0) * w) / 1500);
       for (let k = 0; k < n; k++) {
         const x = rand() * w, y = y0 + 10 + rand() * (y1 - y0 - 16);
         const r = rand();
-        if (L.deco === "roots" && y < y0 + 14) {
-          s += `<path d="M${x} ${SURF} q ${(r - 0.5) * 12} 8 ${(r - 0.5) * 6} 14" stroke="#2c1a12" stroke-width="1.5" fill="none"/>`;
+        if (L.deco === "roots" && y < y0 + 16) {
+          s += `<path d="M${x} ${SKY} q ${(r - 0.5) * 12} 8 ${(r - 0.5) * 6} 14" stroke="#2c1a12" stroke-width="1.5" fill="none"/>`;
         } else if (L.deco === "pebbles" || L.deco === "roots") {
-          s += `<ellipse cx="${x}" cy="${y}" rx="${2 + r * 4}" ry="${1.5 + r * 2.5}" fill="${shade(L.color, r > 0.5 ? 0.25 : -0.3)}"/>`;
+          s += `<ellipse cx="${x}" cy="${y}" rx="${2 + r * 5}" ry="${1.5 + r * 3}" fill="${shade(L.color, r > 0.5 ? 0.25 : -0.3)}"/>`;
         } else if (L.deco === "bands") {
-          s += `<path d="M${x - 20} ${y} q 20 ${(r - 0.5) * 6} 40 0" stroke="${shade(L.color, r > 0.5 ? 0.22 : -0.18)}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-        } else if (L.deco === "fossils" && r < 0.18) {
-          s += `<g transform="translate(${x} ${y})" stroke="#9aa0b0" stroke-width="1.2" fill="none" opacity="0.8"><circle r="7"/><path d="M0 0 m3 0 a3 3 0 1 1 -3 -3 a5 5 0 0 1 5 5"/></g>`;
+          s += `<path d="M${x - 24} ${y} q 24 ${(r - 0.5) * 7} 48 0" stroke="${shade(L.color, r > 0.5 ? 0.22 : -0.18)}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+        } else if (L.deco === "fossils" && r < 0.15) {
+          s += `<g transform="translate(${x} ${y})" stroke="#9aa0b0" stroke-width="1.3" fill="none" opacity="0.8"><circle r="8"/><path d="M0 0 m3 0 a3 3 0 1 1 -3 -3 a5 5 0 0 1 5 5"/></g>`;
         } else if (L.deco === "fossils") {
-          s += `<path d="M${x - 14} ${y} h 28" stroke="${shade(L.color, -0.25)}" stroke-width="1.5"/>`;
+          s += `<path d="M${x - 16} ${y} h 32" stroke="${shade(L.color, -0.25)}" stroke-width="1.5"/>`;
         } else if (L.deco === "speckle") {
-          s += `<circle cx="${x}" cy="${y}" r="${1 + r * 2}" fill="${r > 0.6 ? "#e8b9b0" : r > 0.3 ? "#2e2a2e" : "#d9d4d0"}"/>`;
+          s += `<circle cx="${x}" cy="${y}" r="${1 + r * 2.2}" fill="${r > 0.6 ? "#e8b9b0" : r > 0.3 ? "#2e2a2e" : "#d9d4d0"}"/>`;
         } else if (L.deco === "crystals" && r < 0.25) {
-          s += `<path d="M${x} ${y} l3 -9 l3 9 z M${x + 5} ${y} l2 -6 l2 6 z" fill="#5d6e89" opacity="0.85"/>`;
+          s += `<path d="M${x} ${y} l3.5 -10 l3.5 10 z M${x + 6} ${y} l2.5 -7 l2.5 7 z" fill="#5d6e89" opacity="0.85"/>`;
         } else if (L.deco === "crystals") {
-          s += `<path d="M${x} ${y} v 12" stroke="#1a191e" stroke-width="2"/>`;
+          s += `<path d="M${x} ${y} v 14" stroke="#1a191e" stroke-width="2"/>`;
         }
       }
-      if (L.deco === "magma") {
-        s += `<rect class="magma-glow" x="0" y="${y0 - 10}" width="${w}" height="${H - y0 + 10}" fill="url(#glow)" opacity="0.95"/>`;
-      }
-      if (i > 0) {
-        s += `<text x="${w - 12}" y="${y0 + 26}" text-anchor="end" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="13" fill="rgba(255,248,235,0.85)">${esc(L.name)}</text>`;
-      }
+      if (L.deco === "magma") s += `<rect class="magma-glow" x="0" y="${y0 - 10}" width="${w}" height="${H - y0 + 10}" fill="url(#glow)" opacity="0.95"/>`;
+      if (i > 0) s += `<text x="${sceneW - 12}" y="${y0 + 24}" text-anchor="end" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="13" fill="rgba(255,248,235,0.8)">${esc(L.name)}</text>`;
     });
 
-    // Depth scale on the left.
-    for (let m = 1000; m <= 7000; m += 1000) {
-      const y = yFor(m);
-      s += `<path d="M0 ${y} h 12" stroke="rgba(255,248,235,0.6)" stroke-width="2"/>
-        <text x="16" y="${y + 4}" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="12" fill="rgba(255,248,235,0.7)">${fmt(m)} m</text>`;
+    for (let m = 500; m <= 7000; m += 500) {
+      const y = yFor(m), major = m % 1000 === 0;
+      s += `<path d="M0 ${y} h ${major ? 14 : 7}" stroke="rgba(255,248,235,0.55)" stroke-width="2"/>`;
+      if (major) s += `<text x="18" y="${y + 4}" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="12" fill="rgba(255,248,235,0.65)">${fmt(m)} m</text>`;
     }
 
-    // Grass edge, shed with chimney, and the drilling rig.
-    s += `<path d="M0 ${SURF} H ${w}" stroke="#6f8f3a" stroke-width="5"/>
+    s += `<path d="M0 ${SKY} H ${w}" stroke="#6f8f3a" stroke-width="5"/>
+      <g id="tiersG"></g>
       <g fill="none" stroke="#2a1b14" stroke-width="3" stroke-linejoin="round">
-        <path d="M${cx - 24} ${SURF} L${cx - 6} ${SURF - 78} H${cx + 6} L${cx + 24} ${SURF}"/>
-        <path d="M${cx - 19} ${SURF - 20} H${cx + 19} M${cx - 14} ${SURF - 42} H${cx + 14} M${cx - 10} ${SURF - 62} H${cx + 10} M${cx - 19} ${SURF - 20} L${cx + 14} ${SURF - 42} M${cx + 19} ${SURF - 20} L${cx - 14} ${SURF - 42} M${cx - 14} ${SURF - 42} L${cx + 10} ${SURF - 62} M${cx + 14} ${SURF - 42} L${cx - 10} ${SURF - 62}"/>
+        <path d="M${cx - 24} ${SKY} L${cx - 6} ${SKY - 78} H${cx + 6} L${cx + 24} ${SKY}"/>
+        <path d="M${cx - 19} ${SKY - 20} H${cx + 19} M${cx - 14} ${SKY - 42} H${cx + 14} M${cx - 10} ${SKY - 62} H${cx + 10} M${cx - 19} ${SKY - 20} L${cx + 14} ${SKY - 42} M${cx + 19} ${SKY - 20} L${cx - 14} ${SKY - 42} M${cx - 14} ${SKY - 42} L${cx + 10} ${SKY - 62} M${cx + 14} ${SKY - 42} L${cx - 10} ${SKY - 62}"/>
       </g>
-      <rect x="${cx - 9}" y="${SURF - 86}" width="18" height="9" rx="2" fill="#2a1b14"/>
-      <circle class="rig-light" cx="${cx}" cy="${SURF - 90}" r="3.5" fill="#ff3d2e"/>
-      <rect x="${cx - 40}" y="${SURF - 38}" width="7" height="14" fill="#2a1b14"/>
-      <rect x="${cx - 64}" y="${SURF - 26}" width="34" height="26" rx="2" fill="#2a1b14"/>
-      <rect x="${cx - 58}" y="${SURF - 20}" width="9" height="8" fill="#ffd36b"/>
-      <path d="M${cx + 30} ${SURF} v -12 h 22 v 12" fill="#3b2a22"/>
+      <rect x="${cx - 9}" y="${SKY - 86}" width="18" height="9" rx="2" fill="#2a1b14"/>
+      <circle class="rig-light" cx="${cx}" cy="${SKY - 90}" r="3.5" fill="#ff3d2e"/>
+      <rect x="${cx - 40}" y="${SKY - 38}" width="7" height="14" fill="#2a1b14"/>
+      <rect x="${cx - 64}" y="${SKY - 26}" width="34" height="26" rx="2" fill="#2a1b14"/>
+      <rect x="${cx - 58}" y="${SKY - 20}" width="9" height="8" fill="#ffd36b"/>
+      <path d="M${cx + 30} ${SKY} v -12 h 22 v 12" fill="#3b2a22"/>
       <path id="shaftOuter" stroke="#14100e" stroke-width="7"/>
       <path id="shaftInner" stroke="url(#steel)" stroke-width="4"/>
       <g id="gemsG"></g>
       <g id="bit">
-        <rect x="-8" y="-12" width="16" height="9" rx="2" fill="#4e5559"/>
-        <path d="M-10 -4 H10 L0 22 Z" fill="url(#steel)" stroke="#2b3134" stroke-width="1.4" stroke-linejoin="round"/>
-        <g clip-path="url(#bitClip)"><g id="bitStripes">
-          ${[-12, -6, 0, 6, 12, 18, 24, 30].map((y) => `<path d="M-12 ${y} L12 ${y + 7}" stroke="#2b3134" stroke-width="1.6"/>`).join("")}
-        </g></g>
+        <rect x="-8" y="-35" width="16" height="10" rx="2" fill="#4e5559"/>
+        <path d="M-10 -26 H10 L0 0 Z" fill="url(#steel)" stroke="#2b3134" stroke-width="1.4" stroke-linejoin="round"/>
+        <g clip-path="url(#bitClip)"><g id="bitStripes">${[-36, -30, -24, -18, -12, -6, 0, 6].map((y) => `<path d="M-12 ${y} L12 ${y + 7}" stroke="#2b3134" stroke-width="1.6"/>`).join("")}</g></g>
       </g>
     </svg>`;
 
+    // Keep any sinking chunk / floaters across a redraw.
+    const keep = [...coreInner.querySelectorAll(".chunk, .floater")];
     coreInner.innerHTML = s;
-    view.w = w;
-    view.cx = cx;
-    view.H = H;
-    view.chimney = { x: cx - 36.5, y: SURF - 40 };
+    keep.forEach((el) => coreInner.appendChild(el));
+    Object.assign(view, { w, sceneW, cx, H, chimney: { x: cx - 36.5, y: SKY - 40 } });
     const svg = coreInner.firstElementChild;
     view.els = {
       shaftO: svg.querySelector("#shaftOuter"), shaftI: svg.querySelector("#shaftInner"),
       bit: svg.querySelector("#bit"), stripes: svg.querySelector("#bitStripes"),
-      gems: svg.querySelector("#gemsG"), clouds: svg.querySelector("#cloudsG"),
+      gems: svg.querySelector("#gemsG"), clouds: svg.querySelector("#cloudsG"), tiers: svg.querySelector("#tiersG"),
     };
-    // A few clouds that drift across the sky.
-    view.clouds = [0, 1, 2].map((i) => ({ x: (i * w) / 3 + rnd(0, 40), y: 22 + i * 18, s: 0.7 + i * 0.2, v: 6 + i * 3 }));
+    view.clouds = [0, 1, 2, 3].map((i) => ({ x: (i * w) / 4 + rnd(0, 40), y: SKY - 120 - i * 46, s: 0.8 + (i % 2) * 0.35, v: 5 + i * 2.5 }));
     view.els.clouds.innerHTML = view.clouds.map(() =>
-      `<g><ellipse cx="0" cy="0" rx="22" ry="8" fill="#fff4e2" opacity="0.85"/><ellipse cx="-10" cy="-5" rx="11" ry="8" fill="#fff4e2" opacity="0.85"/><ellipse cx="9" cy="-6" rx="13" ry="9" fill="#fff4e2" opacity="0.85"/></g>`
-    ).join("");
+      `<g><ellipse cx="0" cy="0" rx="24" ry="8" fill="#ffe8d0" opacity="0.8"/><ellipse cx="-11" cy="-5" rx="12" ry="8" fill="#ffe8d0" opacity="0.8"/><ellipse cx="10" cy="-6" rx="14" ry="9" fill="#ffe8d0" opacity="0.8"/></g>`).join("");
     view.cloudEls = [...view.els.clouds.children];
+    if (view.tierBase !== undefined) drawTierLines(view.tierBase, view.tierHit, false);
     renderGems(false);
     renderDrill();
+  }
+
+  // Dashed rarity lines below the drill: where each kind of answer would land.
+  function drawTierLines(base, hitTier, animate) {
+    view.tierBase = base;
+    view.tierHit = hitTier;
+    if (!view.els) return;
+    view.els.tiers.innerHTML = TIERS.map((t, i) => {
+      const y = yFor(base + t.pts * M_PER_PT);
+      const label = `${t.name} · ${fmt(t.pts * M_PER_PT)} m`;
+      const lw = Math.round(label.length * 6.6 + 34);
+      const x1 = view.sceneW - 8;
+      return `<g class="tierline${hitTier === i ? " hit" : ""}" style="--i:${animate ? i : 0}">
+        <path d="M0 ${y} H ${x1 - lw - 4}" stroke="${t.color}" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="6 6"/>
+        <rect x="${x1 - lw}" y="${y - 11}" width="${lw}" height="22" rx="11" fill="rgba(15,10,8,0.85)" stroke="${t.color}" stroke-opacity="0.6"/>
+        <g transform="translate(${x1 - lw + 5} ${y - 8})">${gemSVG(i, 16, "")}</g>
+        <text x="${x1 - lw + 25}" y="${y + 4}" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="12" fill="#f7ead6">${esc(label)}</text>
+      </g>`;
+    }).join("");
+  }
+  function clearTierLines() {
+    view.tierBase = undefined;
+    if (!view.els) return;
+    view.els.tiers.querySelectorAll(".tierline").forEach((g) => g.classList.add("gone"));
+    setTimeout(() => { if (view.tierBase === undefined && view.els) view.els.tiers.innerHTML = ""; }, 520);
+  }
+
+  function anchorTarget(ph) {
+    const wide = wideMQ.matches;
+    if (view.screen === "game") {
+      if (wide) return ph * 0.3;
+      const hud = document.querySelector(".hud").getBoundingClientRect().bottom;
+      const rv = $("reveal");
+      if (!rv.classList.contains("hidden")) {
+        // Result showing: pan up so the drill works in the gap above the card.
+        return Math.max(hud + 40, Math.min(hud + 90, rv.getBoundingClientRect().top - 310));
+      }
+      const b = $("answerRow").getBoundingClientRect().bottom;
+      return Math.max(130, Math.min(ph - 310, b + (view.cur < 1 ? 80 : 36)));
+    }
+    if (view.screen === "home") return wide ? ph * 0.62 : ph * 0.24;
+    return wide ? ph * 0.42 : ph * 0.24;
   }
 
   function renderDrill() {
     if (!view.els) return;
     const { cx } = view;
     const y = yFor(view.cur);
-    const d = `M${cx} ${SURF - 80} V ${y - 6}`;
+    const d = `M${cx} ${SKY - 80} V ${y - 30}`;
     view.els.shaftO.setAttribute("d", d);
     view.els.shaftI.setAttribute("d", d);
     const wob = view.drilling ? Math.sin(view.spin * 7) * 2.5 : Math.sin(view.spin) * 1.2;
@@ -566,16 +621,41 @@
       el.setAttribute("transform", `translate(${c.x.toFixed(1)} ${c.y}) scale(${c.s})`);
     });
     const ph = core.clientHeight;
-    view.off = Math.max(0, Math.min(view.H - ph, y - ph * 0.45));
+    if (view.anchor === null) view.anchor = anchorTarget(ph);
+    view.off = Math.max(0, Math.min(view.H - ph, y - view.anchor));
     coreInner.style.transform = `translate(${view.shakeX.toFixed(2)}px, ${(-view.off + view.shakeY).toFixed(2)}px)`;
     const txt = fmt(view.cur) + " m";
     if ($("depthNum").textContent !== txt) $("depthNum").textContent = txt;
-    const ln = layerName(view.cur);
-    if ($("layerName").textContent !== ln) $("layerName").textContent = ln;
+    syncEdge(ph);
+  }
+
+  // Paint the page background with the colors the scene shows, top to bottom,
+  // so the strip iOS reserves on the right edge matches what's next to it.
+  function syncEdge(ph) {
+    const key = Math.round(view.off) + ":" + ph;
+    if (key === view.edgeKey) return;
+    view.edgeKey = key;
+    const top = view.off, bot = view.off + ph;
+    const stops = [];
+    if (top < SKY) {
+      stops.push(`${skyAt(top)} 0px`, `${skyAt(Math.min(SKY, bot))} ${Math.round(Math.min(SKY, bot) - top)}px`);
+    }
+    LAYERS.forEach((L, i) => {
+      const a = i === 0 ? SKY : yFor(L.top);
+      const b = i + 1 < LAYERS.length ? yFor(LAYERS[i + 1].top) : view.H;
+      if (b < top || a > bot) return;
+      const c = L.deco === "magma" ? "#9a3412" : L.color;
+      stops.push(`${c} ${Math.round(Math.max(a, top) - top)}px`, `${c} ${Math.round(Math.min(b, bot) - top)}px`);
+    });
+    if (!stops.length) return;
+    const html = document.documentElement.style;
+    html.background = `linear-gradient(to bottom, ${stops.join(", ")})`;
+    html.backgroundColor = stops[stops.length - 1].split(" ")[0];
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", stops[0].split(" ")[0]);
   }
 
   // Gems sit beside the shaft at the depth they were found.
-  function gemPos(i, m) { return { x: view.cx + (i % 2 ? -34 : 34), y: yFor(m) }; }
+  function gemPos(i, m) { return { x: view.cx + (i % 2 ? -34 : 34), y: yFor(m) - 10 }; }
   function renderGems(popLast) {
     if (!view.els) return;
     view.els.gems.innerHTML = view.gems.slice(0, view.shown).map((g, i) => {
@@ -585,7 +665,6 @@
     }).join("");
   }
 
-  // Gems burst out of the rock as the drill passes them.
   function revealGem(i) {
     view.shown = i + 1;
     renderGems(true);
@@ -612,13 +691,12 @@
     const el = document.createElement("div");
     el.className = "floater";
     el.textContent = text;
-    el.style.left = view.cx + 30 + "px";
-    el.style.top = Math.max(20, yFor(view.cur) - view.off - 30) + "px";
-    core.appendChild(el);
-    setTimeout(() => el.remove(), 1600);
+    el.style.left = view.cx + "px";
+    el.style.top = yFor(view.cur) - 70 + "px";
+    coreInner.appendChild(el);
+    setTimeout(() => el.remove(), 1700);
   }
 
-  // Drill from the current depth to a new one.
   function drillTo(m, dur, onDone) {
     if (reduceMotion || m === view.cur) {
       view.cur = m;
@@ -634,6 +712,31 @@
     Sound.drill(dur / 1000);
   }
 
+  // The typed answer drops as a rock chunk to its rarity line.
+  function sinkChunk(text, tier, toM, onLand) {
+    const el = document.createElement("div");
+    el.className = "chunk";
+    el.textContent = text;
+    coreInner.appendChild(el);
+    const y0 = yFor(view.cur) + 8, y1 = yFor(toM);
+    view.chunk = { el, y0, y1, t0: performance.now(), dur: reduceMotion ? 1 : 520 + Math.sqrt(y1 - y0) * 22, landed: false, tier, onLand, rot: rnd(-12, 12) };
+    placeChunk(y0, 0);
+  }
+  function placeChunk(y, rot) {
+    const c = view.chunk;
+    c.el.style.transform = `translate(${view.cx}px, ${y}px) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg)`;
+  }
+  function crumbleChunk() {
+    const c = view.chunk;
+    if (!c) return;
+    for (let k = 0; k < 14; k++) {
+      emit({ world: true, kind: "chunk", x: view.cx + rnd(-30, 30), y: c.y1 + rnd(-8, 8), vx: rnd(-120, 120), vy: rnd(-160, -20), g: 480,
+        size: rnd(3, 7), color: k % 2 ? "#8a6d5a" : "#5c4536", life: rnd(0.5, 0.9), rot: rnd(0, 6), vr: rnd(-10, 10) });
+    }
+    c.el.remove();
+    view.chunk = null;
+  }
+
   function setGems(results) {
     let m = 0;
     view.gems = [];
@@ -644,10 +747,10 @@
     return m;
   }
 
-  // Jump straight to a set of results with no animation.
   function placeScene(results) {
     view.tween = null;
     view.drilling = false;
+    if (view.chunk) { view.chunk.el.remove(); view.chunk = null; }
     view.cur = setGems(results);
     view.shown = view.gems.length;
     renderGems(false);
@@ -659,13 +762,34 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    const ph = core.clientHeight;
+    const target = anchorTarget(ph);
+    view.anchor = view.anchor === null || reduceMotion ? target : view.anchor + (target - view.anchor) * Math.min(1, dt * 5);
+
+    // Sinking answer chunk: falls like a stone, then waits for the drill.
+    const ch = view.chunk;
+    if (ch) {
+      if (!ch.landed) {
+        const t = Math.min(1, (now - ch.t0) / ch.dur);
+        const y = ch.y0 + (ch.y1 - ch.y0) * t * t;
+        placeChunk(y, Math.sin(t * 9) * ch.rot);
+        if (Math.random() < 0.6) emit({ world: true, kind: "dust", x: view.cx + rnd(-20, 20), y: y - 10, vx: rnd(-30, 30), vy: rnd(-40, -10), size: rnd(1.5, 3), color: "#d9b89a", life: 0.5 });
+        if (t >= 1) {
+          ch.landed = true;
+          placeChunk(ch.y1, 0);
+          view.shakeBoost = 5;
+          ch.onLand && ch.onLand();
+        }
+      } else if (yFor(view.cur) >= ch.y1 - 14) {
+        crumbleChunk();
+      }
+    }
 
     if (view.tween) {
       const tw = view.tween;
       const t = Math.min(1, (now - tw.t0) / tw.dur);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       view.cur = tw.from + (tw.to - tw.from) * e;
-      // Breaking into a new rock layer.
       const li = layerIndex(view.cur);
       if (li > view.layer) {
         view.layer = li;
@@ -674,18 +798,16 @@
           Sound.thump();
           view.shakeBoost = 7;
           for (let k = 0; k < 16; k++) {
-            emit({ world: true, kind: "chunk", x: view.cx + rnd(-10, 10), y: yFor(view.cur) + 10, vx: rnd(-160, 160), vy: rnd(-220, -60), g: 500,
+            emit({ world: true, kind: "chunk", x: view.cx + rnd(-10, 10), y: yFor(view.cur), vx: rnd(-160, 160), vy: rnd(-220, -60), g: 500,
               size: rnd(3, 7), color: shade(LAYERS[li].color, rnd(-0.2, 0.3)), life: rnd(0.6, 1.1), rot: rnd(0, 6), vr: rnd(-10, 10) });
           }
         }
       }
-      // Gems the drill has just passed.
       while (view.shown < view.gems.length && view.gems[view.shown].m <= view.cur + 0.5) revealGem(view.shown);
-      // Dust and grit flying off the bit.
       const L = LAYERS[Math.max(0, layerIndex(view.cur))];
       for (let k = 0; k < 3; k++) {
-        emit({ world: true, kind: k ? "dust" : "chunk", x: view.cx + rnd(-8, 8), y: yFor(view.cur) + rnd(8, 18),
-          vx: rnd(-140, 140), vy: rnd(-160, -20), g: 380, drag: 0.96, size: rnd(1.5, 3.5),
+        emit({ world: true, kind: k ? "dust" : "chunk", x: view.cx + rnd(-8, 8), y: yFor(view.cur) - rnd(0, 10),
+          vx: rnd(-150, 150), vy: rnd(-170, -20), g: 380, drag: 0.96, size: rnd(1.5, 3.5),
           color: shade(L.color, rnd(-0.1, 0.45)), life: rnd(0.35, 0.8), rot: rnd(0, 6), vr: rnd(-8, 8) });
       }
       if (t >= 1) {
@@ -706,10 +828,9 @@
 
     renderDrill();
 
-    // Ambient life in the scene.
     if (!reduceMotion && view.els) {
       smokeT -= dt;
-      if (smokeT <= 0 && view.off < SURF) {
+      if (smokeT <= 0 && view.off < SKY) {
         smokeT = 0.28;
         emit({ world: true, kind: "smoke", x: view.chimney.x + rnd(-1, 1), y: view.chimney.y, vx: rnd(4, 14), vy: rnd(-26, -16), size: rnd(3, 5), color: "#efe3d3", life: rnd(2, 2.8), drag: 1 });
       }
@@ -721,8 +842,8 @@
       }
       magmaT -= dt;
       const magmaY = yFor(LAYERS[LAYERS.length - 1].top);
-      if (magmaT <= 0 && view.off + core.clientHeight > magmaY) {
-        magmaT = 0.12;
+      if (magmaT <= 0 && view.off + ph > magmaY) {
+        magmaT = 0.1;
         const kind = Math.random() < 0.5 ? "bubble" : "ember";
         emit({ world: true, kind, x: rnd(0, view.w), y: rnd(magmaY + 40, view.H), vx: rnd(-8, 8), vy: rnd(-50, -20), size: kind === "bubble" ? rnd(2, 5) : rnd(1, 2.2),
           color: kind === "bubble" ? "#ffcf5a" : "#ffb347", life: rnd(1.2, 2.2), drag: 1 });
@@ -735,10 +856,13 @@
 
   const coreObserver = new ResizeObserver(() => drawCore());
   coreObserver.observe(core);
+  wideMQ.addEventListener ? wideMQ.addEventListener("change", () => drawCore()) : wideMQ.addListener(() => drawCore());
 
   // ================= Screens =================
   const screens = { home: $("screenHome"), game: $("screenGame"), end: $("screenEnd") };
   function show(name) {
+    view.screen = name;
+    document.body.className = name;
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle("hidden", k !== name);
       if (k === name) {
@@ -748,13 +872,30 @@
         el.classList.add("enter");
       }
     });
-    window.scrollTo(0, 0);
+    $("ui").scrollTop = 0;
+    requestAnimationFrame(drawCore); // the card column decides how wide the scene's open area is
+  }
+
+  function renderPips(results, round) {
+    $("pips").innerHTML = Array.from({ length: ROUNDS }, (_, i) => {
+      const r = results[i];
+      if (r) return `<span class="pip done" style="background:${r.tier >= 0 ? TIERS[r.tier].color : "#2a221e"}"></span>`;
+      return `<span class="pip${i === round ? " now" : ""}"></span>`;
+    }).join("");
+    $("pipLabel").textContent = `Prompt ${Math.min(round + 1, ROUNDS)} of ${ROUNDS}`;
+  }
+  function setScore(pts, animate) {
+    const el = $("scoreNum");
+    if (animate) {
+      countUp(el, pts, 700, (v) => fmt(v));
+      const b = $("scoreBox"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    } else el.textContent = fmt(pts);
   }
 
   // ---------- Home ----------
   $("gemLegend").innerHTML = TIERS.slice().reverse().map((t, i) =>
-    `<li style="--i:${i}">${gemSVG(TIERS.indexOf(t), 24)}<b>${t.name}</b><span class="why">${t.why}</span><span class="pts">${t.pts} pts</span></li>`
-  ).join("") + `<li style="--i:6">${gemSVG(-1, 24)}<b>Nothing</b><span class="why">Out of time or passed</span><span class="pts">0 pts</span></li>`;
+    `<li style="--i:${i}">${gemSVG(TIERS.indexOf(t), 24)}<b>${t.name}</b><span class="why">${t.why}</span><span class="pts">+${fmt(t.pts * M_PER_PT)} m</span></li>`
+  ).join("") + `<li style="--i:6">${gemSVG(-1, 24)}<b>Nothing</b><span class="why">Out of time or passed</span><span class="pts">+0 m</span></li>`;
 
   function computeStats() {
     const days = Object.keys(store.days).map(Number);
@@ -771,7 +912,7 @@
 
   function renderHome() {
     const today = dayNumber();
-    $("dayTag").textContent = `Dig #${today}`;
+    $("dayLabel").textContent = `Dig #${today}`;
     const done = store.days[today];
     const inProgress = store.progress && store.progress.day === today;
     $("playDaily").textContent = done ? "See today's dig log" : inProgress ? "Resume today's dig" : "Start today's dig";
@@ -779,9 +920,10 @@
       ? `You reached ${fmt(done.score * M_PER_PT)} m today. A new dig opens at midnight.`
       : "Everyone gets the same seven prompts today.";
     const s = computeStats();
-    $("stats").innerHTML = [[s.played, "Digs"], [s.avg, "Avg m"], [s.best, "Best m"], [s.streak, "Streak"]]
-      .map(([, l]) => `<div><b>0</b><span>${l}</span></div>`).join("");
-    [...$("stats").querySelectorAll("b")].forEach((b, i) => countUp(b, [s.played, s.avg, s.best, s.streak][i], 900, fmt, 300));
+    const vals = [s.played, s.avg, s.best, s.streak];
+    $("stats").innerHTML = ["Digs", "Avg m", "Best m", "Streak"].map((l) => `<div><b>0</b><span>${l}</span></div>`).join("");
+    [...$("stats").querySelectorAll("b")].forEach((b, i) => countUp(b, vals[i], 900, fmt, 300));
+    clearTierLines();
     placeScene(done ? done.results : []);
     show("home");
   }
@@ -810,45 +952,10 @@
       game = { mode, day: today, picks: practicePrompts(), round: 0, results: [] };
     }
     placeScene(game.results);
+    setScore(totalPts(), false);
     if (game.round >= ROUNDS) { finish(); return; }
     show("game");
-    countdown();
-  }
-
-  // 3, 2, 1 before the first prompt. The input is focused right away (inside the
-  // tap) so the iPhone keyboard opens, but answers wait until the prompt shows.
-  function countdown() {
-    game.locked = true;
-    clearInterval(timerId);
-    const cd = $("countdown");
-    $("roundLabel").textContent = `Prompt ${game.round + 1} of ${ROUNDS}`;
-    $("promptText").textContent = "Get ready to drill";
-    $("timerNum").textContent = SECONDS;
-    $("timerFill").style.transform = "scaleX(1)";
-    $("spark").classList.add("out");
-    $("feedback").textContent = "";
-    $("reveal").classList.add("hidden");
-    $("giveUp").classList.add("hidden");
-    const input = $("guessInput");
-    input.value = "";
-    input.disabled = false;
-    input.focus({ preventScroll: true });
-    if (reduceMotion) { startRound(); return; }
-    cd.classList.remove("hidden");
-    let n = 3;
-    const stepCount = () => {
-      if (n > 0) {
-        cd.innerHTML = `<span>${n}</span>`;
-        Sound.count(false);
-        n--;
-        countTimer = setTimeout(stepCount, 650);
-      } else {
-        cd.innerHTML = `<span>Drill!</span>`;
-        Sound.count(true);
-        countTimer = setTimeout(() => { cd.classList.add("hidden"); startRound(); }, 450);
-      }
-    };
-    stepCount();
+    startRound();
   }
 
   function persistProgress(inRound) {
@@ -857,71 +964,102 @@
     save();
   }
 
+  // Each prompt: the card shows it, the drill lowers into place, then the clock starts.
+  // The input is focused right away (inside the tap) so the iPhone keyboard opens.
   function startRound() {
     const prompt = window.OUTLIER_PROMPTS[game.picks[game.round]];
     game.prompt = prompt;
     game.index = buildIndex(prompt);
-    game.locked = false;
-    game.lastSec = SECONDS;
+    game.locked = true;
+    game.waiting = true;
+    clearInterval(timerId);
+    clearTimeout(countTimer);
 
     $("roundLabel").textContent = `Prompt ${game.round + 1} of ${ROUNDS}`;
     $("promptText").innerHTML = prompt.q.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
-    $("feedback").textContent = "";
-    $("feedback").className = "feedback";
+    const fb = $("feedback");
+    fb.textContent = ""; fb.className = "feedback";
+    $("ask").classList.remove("hidden");
+    $("answerRow").classList.remove("hidden");
     $("reveal").classList.add("hidden");
-    $("reveal").classList.remove("in");
     $("giveUp").classList.remove("hidden");
-    $("spark").classList.remove("out");
-    document.querySelector(".fuse").classList.remove("low");
+    setRing(1, SECONDS, false);
     const input = $("guessInput");
     input.value = "";
     input.disabled = false;
     $("guessForm").querySelector("button").disabled = false;
+    input.focus({ preventScroll: true });
+    renderPips(game.results, game.round);
     persistProgress(true);
+    drawTierLines(view.cur, null, true);
     Sound.whoosh();
 
+    const banner = $("banner");
+    if (reduceMotion) { startClock(); return; }
+    let n = 3;
+    banner.classList.remove("hidden");
+    const step = () => {
+      if (n > 0) {
+        banner.innerHTML = `Lowering the drill · clock starts in <b class="tick">${n}</b>`;
+        Sound.count(false);
+        n--;
+        countTimer = setTimeout(step, 800);
+      } else {
+        banner.classList.add("hidden");
+        Sound.count(true);
+        startClock();
+      }
+    };
+    step();
+  }
+
+  function startClock() {
+    game.waiting = false;
+    game.locked = false;
+    game.lastSec = SECONDS;
     game.deadline = performance.now() + SECONDS * 1000;
     clearInterval(timerId);
     tick();
     timerId = setInterval(tick, 50);
-    input.focus({ preventScroll: true });
+  }
+
+  function setRing(frac, sec, low) {
+    $("ringArc").setAttribute("stroke-dashoffset", ((1 - frac) * 144.5).toFixed(2));
+    $("timerNum").textContent = sec;
+    document.querySelector(".ring").classList.toggle("low", low);
   }
 
   function tick() {
     const left = Math.max(0, game.deadline - performance.now());
-    const frac = left / (SECONDS * 1000);
     const sec = Math.ceil(left / 1000);
     const low = left <= 5000;
-    const num = $("timerNum");
     if (sec !== game.lastSec) {
       game.lastSec = sec;
-      num.textContent = sec;
       if (low && sec > 0) {
-        num.classList.remove("bump"); void num.offsetWidth; num.classList.add("bump");
         Sound.tick(true);
+        const b = $("timerNum"); b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
       }
     }
-    num.classList.toggle("low", low);
-    document.querySelector(".fuse").classList.toggle("low", low);
-    $("timerFill").style.transform = `scaleX(${frac})`;
-    $("spark").style.left = frac * 100 + "%";
+    setRing(left / (SECONDS * 1000), sec, low);
     if (left <= 0) { Sound.fizzle(); endRound(null, "time"); }
   }
 
   function onGuess(e) {
     e.preventDefault();
     Sound.unlock();
-    if (!game || game.locked) return;
+    if (!game) return;
     const input = $("guessInput");
+    const fb = $("feedback");
+    if (game.waiting) { fb.className = "feedback"; fb.textContent = "Hold on, the clock hasn't started."; return; }
+    if (game.locked) return;
     const raw = input.value.trim();
     if (!raw) return;
     const hit = match(game.index, raw);
     if (hit) { endRound(hit); return; }
     // Not a recognized answer: it doesn't use up your one answer, so try again.
     Sound.wrong();
-    const fb = $("feedback");
     fb.className = "feedback bad";
-    fb.textContent = `No match for "${raw}". Try another answer.`;
+    fb.textContent = `"${raw}": no match, try again`;
     input.classList.remove("shake");
     void input.offsetWidth;
     input.classList.add("shake");
@@ -932,34 +1070,50 @@
     if (game.locked) return;
     game.locked = true;
     clearInterval(timerId);
+    clearTimeout(countTimer);
+    $("banner").classList.add("hidden");
     $("guessInput").disabled = true;
-    $("guessForm").querySelector("button").disabled = true;
-    $("giveUp").classList.add("hidden");
-    $("spark").classList.add("out");
-    $("feedback").textContent = "";
+    $("guessInput").blur();
 
     const tier = hit ? hit.tier : -1;
     const pts = hit ? TIERS[tier].pts : 0;
+    const base = view.cur;
     game.results.push({ q: game.prompt.q, answer: hit ? hit.display : null, tier, pts });
     game.round++;
     persistProgress(false);
-
-    // Drill down; the gem bursts out when the drill gets there.
+    renderPips(game.results, game.round);
+    setScore(totalPts(), true);
     const target = setGems(game.results);
     view.shown = Math.min(view.shown, view.gems.length);
+
     if (hit) {
-      drillTo(target, 900 + tier * 160, () => {
-        floater(`+${fmt(pts * M_PER_PT)} m`);
-        const rd = document.querySelector(".readout");
-        rd.classList.remove("bump"); void rd.offsetWidth; rd.classList.add("bump");
+      sinkChunk(hit.display, tier, base + pts * M_PER_PT, () => {
+        drawTierLines(base, tier, false);
+        Sound.gem(tier);
+        const p = { x: view.cx, y: yFor(base + pts * M_PER_PT) };
+        for (let k = 0; k < 18; k++) {
+          const a = rnd(3.3, 6.1), sp = rnd(80, 240);
+          emit({ world: true, kind: k % 2 ? "shard" : "spark", x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 300, drag: 0.96,
+            size: rnd(2, 5), color: k % 3 ? TIERS[tier].color : "#fff", life: rnd(0.5, 1), rot: rnd(0, 6), vr: rnd(-6, 6) });
+        }
+        emit({ world: true, kind: "ring", x: p.x, y: p.y, size: 60, color: TIERS[tier].color, life: 0.6 });
+        if (tier >= 4) confetti(tier);
+        setTimeout(() => {
+          drillTo(target, 800 + tier * 130, () => {
+            floater(`+${fmt(pts * M_PER_PT)} m`);
+            const b = $("depthBox"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+            clearTierLines();
+          });
+        }, reduceMotion ? 0 : 350);
       });
+    } else {
+      Sound.miss();
+      clearTierLines();
     }
 
     $("resultBox").innerHTML = hit
       ? `${gemSVG(tier, 52)}<div class="what"><span class="ans">${esc(hit.display)}</span><span class="tier" style="color:${TIERS[tier].color}">${TIERS[tier].name} · ${TIERS[tier].why.toLowerCase()}</span></div><span class="gain">+<span id="gainNum">0</span> m</span>`
       : `${gemSVG(-1, 52)}<div class="what"><span class="ans miss">${why === "time" ? "Out of time" : "Passed"}</span><span class="tier">The drill didn't move</span></div><span class="gain">+0 m</span>`;
-
-    // Some of the rarest answers you could have given.
     const rare = [];
     for (let t = TIERS.length - 1; t >= 0 && rare.length < 4; t--) {
       const pool = game.index.answers.filter((a) => a.tier === t && (!hit || a.display !== hit.display));
@@ -968,26 +1122,14 @@
     const common = game.index.answers.filter((a) => a.tier === 0).slice(0, 3);
     $("othersBox").innerHTML =
       `<p>Rare answers you could have used:</p><div class="picks">${rare.map((a, i) => `<span class="chip" style="--i:${i}">${gemSVG(a.tier, 18)}${esc(a.display)}</span>`).join("")}</div>` +
-      `<p>What most people say: ${common.map((a) => esc(a.display)).join(", ")}. ${game.index.answers.length} answers accepted.</p>`;
-
+      `<p>Most people say: ${common.map((a) => esc(a.display)).join(", ")}. ${game.index.answers.length} answers accepted.</p>`;
     $("nextBtn").textContent = game.round >= ROUNDS ? "See your dig log" : "Next prompt";
+    $("ask").classList.add("hidden");
+    $("answerRow").classList.add("hidden");
     const rv = $("reveal");
-    rv.classList.remove("hidden", "in");
-    void rv.offsetWidth;
-    rv.classList.add("in");
-    $("nextBtn").focus({ preventScroll: true });
-
-    if (hit) {
-      countUp($("gainNum"), pts * M_PER_PT, 900, fmt, 250);
-      Sound.gem(tier);
-      requestAnimationFrame(() => {
-        const g = $("resultBox").querySelector(".gem").getBoundingClientRect();
-        burstAt(g.left + g.width / 2, g.top + g.height / 2, tier, 16 + tier * 6);
-      });
-      if (tier >= 4) confetti(tier);
-    } else {
-      Sound.miss();
-    }
+    rv.classList.remove("hidden");
+    rv.style.animation = "none"; void rv.offsetWidth; rv.style.animation = "";
+    if (hit) countUp($("gainNum"), pts * M_PER_PT, 900, fmt, 300);
   }
 
   function finish() {
@@ -1014,7 +1156,6 @@
     if (!w || !endRecord) return;
     const padL = 54, padR = 14, padT = 10, padB = 22;
     const iw = w - padL - padR, ih = h - padT - padB;
-    // Scale to the dig's own depth (at least 3,500 m) so the curve isn't squashed flat.
     const axis = Math.min(MAX_M, Math.max(3500, Math.ceil((endRecord.score * M_PER_PT) / 1000) * 1000));
     let m = 0;
     const pts = [{ x: padL, y: padT, tier: null }];
@@ -1025,7 +1166,7 @@
     const line = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L");
     const lastP = pts[pts.length - 1];
     let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-      <rect x="${padL}" y="${padT}" width="${iw}" height="${ih}" rx="6" fill="#22170f"/>
+      <rect x="${padL}" y="${padT}" width="${iw}" height="${ih}" rx="6" fill="rgba(15,10,8,.6)"/>
       <path class="area" d="M${padL},${padT} L${line} L${lastP.x},${padT} Z" fill="#8e4b2e"/>
       <path class="line" pathLength="1" d="M${line}" fill="none" stroke="#ff6a1f" stroke-width="3" stroke-linejoin="round"/>
       <text x="${padL - 8}" y="${padT + 10}" text-anchor="end" font-size="12" fill="#c4ab92" font-family="Archivo, system-ui">0 m</text>
@@ -1038,7 +1179,6 @@
   }
   let curveW = 0;
   const curveObserver = new ResizeObserver(() => {
-    // Redraw only when the width really changes, so the draw-in animation isn't restarted.
     const w = $("curve").clientWidth;
     if (w && w !== curveW) { curveW = w; drawCurve(); }
   });
@@ -1058,7 +1198,7 @@
     const row = record.results.map((r) => (r.tier < 0 ? MISS_EMOJI : TIERS[r.tier].emoji)).join("");
     shareText = `Core Sample ${mode === "daily" ? "#" + day : "practice"}: ${fmt(m)} m ⛏️\n${row}\n${rankFor(m)}`;
     $("shareNote").textContent = "";
-    $("dayTag").textContent = mode === "daily" ? `Dig #${day}` : "Practice";
+    clearTierLines();
     show("end");
     curveW = $("curve").clientWidth;
     drawCurve();
@@ -1069,9 +1209,9 @@
     placeScene([]);
     setGems(record.results);
     view.shown = 0;
-    if (m > 0) drillTo(m, 2400, () => { if (fresh) Sound.fanfare(); });
+    if (m > 0) drillTo(m, 2600, () => { if (fresh) Sound.fanfare(); });
     else placeScene(record.results);
-    if (fresh && record.score >= 500) setTimeout(() => confetti(5), 2500);
+    if (fresh && record.score >= 500) setTimeout(() => confetti(5), 2700);
   }
 
   async function share() {
@@ -1086,29 +1226,32 @@
   // ================= Wire up =================
   let leaveArmed = 0;
   $("homeBtn").addEventListener("click", () => {
-    const inPlay = game && !screens.game.classList.contains("hidden") && (!game.locked || countTimer);
-    if (inPlay && game.prompt && !game.locked) {
-      // Two taps to leave mid-prompt, since leaving counts it as nothing.
+    if (view.screen === "game" && game && !game.locked) {
+      // Two taps to leave while the clock runs, since leaving scores that prompt 0.
       if (Date.now() - leaveArmed > 3000) {
         leaveArmed = Date.now();
         const fb = $("feedback");
         fb.className = "feedback bad";
-        fb.textContent = "Tap Core Sample again to leave. This prompt will score 0.";
+        fb.textContent = "Tap home again to leave. This prompt will score 0.";
         return;
       }
       leaveArmed = 0;
       if (game.mode === "daily") {
-        clearInterval(timerId);
         game.results.push({ q: game.prompt.q, answer: null, tier: -1, pts: 0 });
         game.round++;
         persistProgress(false);
-        if (game.round >= ROUNDS) { finish(); return; }
       }
+    } else if (view.screen === "game" && game && game.waiting && game.mode === "daily") {
+      // Left during the lead-in: the prompt was already shown, so it counts as passed.
+      game.results.push({ q: game.prompt.q, answer: null, tier: -1, pts: 0 });
+      game.round++;
+      persistProgress(false);
     }
-    clearTimeout(countTimer); countTimer = null;
-    $("countdown").classList.add("hidden");
+    clearTimeout(countTimer);
     clearInterval(timerId);
-    if (game) game.locked = true;
+    $("banner").classList.add("hidden");
+    if (game) { game.locked = true; game.waiting = false; }
+    if (game && game.mode === "daily" && game.round >= ROUNDS && view.screen === "game" && !store.days[game.day]) { finish(); return; }
     renderHome();
   });
   $("soundBtn").addEventListener("click", () => {
@@ -1121,12 +1264,19 @@
   $("playPractice").addEventListener("click", () => startGame("practice"));
   $("againBtn").addEventListener("click", () => startGame("practice"));
   $("guessForm").addEventListener("submit", onGuess);
-  $("giveUp").addEventListener("click", () => { Sound.unlock(); endRound(null, "pass"); });
+  $("giveUp").addEventListener("click", () => {
+    Sound.unlock();
+    if (game.waiting) { game.waiting = false; game.locked = false; }
+    endRound(null, "pass");
+  });
   $("nextBtn").addEventListener("click", () => {
     Sound.unlock();
+    // Snap any animation still running, then go on.
+    if (view.chunk) crumbleChunk();
+    if (view.tween) { const tw = view.tween; view.tween = null; view.drilling = false; view.cur = tw.to; tw.onDone = null; }
+    view.shown = view.gems.length; renderGems(false);
+    view.tierBase = undefined; if (view.els) view.els.tiers.innerHTML = "";
     if (game.round >= ROUNDS) { finish(); return; }
-    // Snap any drilling still in progress, then go on.
-    if (view.tween) { const tw = view.tween; view.tween = null; view.drilling = false; view.cur = tw.to; view.shown = view.gems.length; renderGems(false); tw.onDone = null; }
     startRound();
   });
   $("shareBtn").addEventListener("click", share);

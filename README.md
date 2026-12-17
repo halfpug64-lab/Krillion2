@@ -4,6 +4,9 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
 
 - 7 prompts a day, 25 seconds each, one answer per prompt
 - If an answer isn't recognized it doesn't count against you; retype while the clock runs
+- Full-screen drill scene with a HUD (depth, 7 progress squares, score), a prompt card,
+  a countdown ring, and dashed rarity lines below the drill showing where each kind of
+  answer lands; your answer drops as a rock chunk to its line and the drill follows
 - Answers are scored by rarity and turn up a gem: Pebble (10 pts), Quartz (30),
   Amethyst (45), Emerald (60), Ruby (85), Diamond (100)
 - Every point drills 10 m deeper through the rock layers; a perfect dig is 7,000 m
@@ -11,7 +14,7 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
   and a copyable emoji result
 - Everyone gets the same daily set; practice mode gives random prompts anytime
 - Stats and streaks are saved in your browser
-- Fully animated: 3-2-1 countdown, burning-fuse timer, spinning drill with dust,
+- Fully animated: "lowering the drill" lead-in before each clock, spinning drill with dust,
   debris and camera shake, layer banners, gems bursting from the rock, confetti for
   rare answers, a replay of your whole dig on the results screen, and an animated score curve
 - Sound effects made with the Web Audio API (no audio files), with a mute button
