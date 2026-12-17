@@ -11,6 +11,11 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
   and a copyable emoji result
 - Everyone gets the same daily set; practice mode gives random prompts anytime
 - Stats and streaks are saved in your browser
+- Fully animated: 3-2-1 countdown, burning-fuse timer, spinning drill with dust,
+  debris and camera shake, layer banners, gems bursting from the rock, confetti for
+  rare answers, a replay of your whole dig on the results screen, and an animated score curve
+- Sound effects made with the Web Audio API (no audio files), with a mute button
+- Respects the "reduce motion" accessibility setting
 
 ## Play
 

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Core Sample">
 <meta name="theme-color" content="#1c130f">
 <title>Core Sample</title>
-<meta name="claude:search" content="Core Sample is a daily trivia game: seven open-ended prompts, 25 seconds each, one answer per prompt, and rarer correct answers score more. Every point drills your rig 10 meters deeper through an illustrated cross-section of rock layers, and each answer turns up a gem showing how rare it was. Similar to rare-answer trivia games like Pointless.">
+<meta name="claude:search" content="Core Sample is a daily trivia game: seven open-ended prompts, 25 seconds each, one answer per prompt, and rarer correct answers score more. Every point drills your rig 10 meters deeper through an animated cross-section of rock layers, with dust, sound effects and gems that burst out to show how rare each answer was. Similar to rare-answer trivia games like Pointless.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
@@ -19,13 +19,17 @@
 
 <header class="top">
   <button class="brand" id="homeBtn" aria-label="Home">Core Sample</button>
-  <span class="daytag" id="dayTag">Dig #1</span>
+  <div class="topright">
+    <span class="daytag" id="dayTag">Dig #1</span>
+    <button class="sound" id="soundBtn" aria-label="Sound on" aria-pressed="true"></button>
+  </div>
 </header>
 
 <div class="layout">
   <!-- The drill cross-section: the game's picture, always on screen -->
   <section class="core" id="core" aria-label="Drill depth">
     <div class="core-inner" id="coreInner"></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
     <div class="readout">
       <b id="depthNum">0 m</b>
       <span id="layerName">Surface</span>
@@ -57,8 +61,9 @@
         <span id="roundLabel">Prompt 1 of 7</span>
         <span class="secs" id="timerNum">25</span>
       </div>
-      <div class="fuse"><div class="fuse-fill" id="timerFill"></div></div>
+      <div class="fuse"><div class="fuse-fill" id="timerFill"></div><span class="spark" id="spark"></span></div>
       <h2 class="prompt" id="promptText">…</h2>
+      <div class="countdown hidden" id="countdown" aria-live="assertive"></div>
 
       <form id="guessForm" autocomplete="off">
         <input id="guessInput" type="text" inputmode="text" enterkeyhint="go"
@@ -93,6 +98,8 @@
 
   </main>
 </div>
+
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <script src="questions.js"></script>
 <script src="game.js"></script>
