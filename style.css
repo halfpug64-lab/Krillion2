@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; }
   position: fixed;
   z-index: 15;
   left: 50%;
-  top: 42%;
+  top: calc(var(--sat) + 76px);
   transform: translate(-50%, -20px);
   padding: 8px 16px;
   border-radius: 99px;
@@ -267,7 +267,8 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
 .shake { animation: shake .35s; }
 @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
 
-.reveal { animation: rise .45s cubic-bezier(.2,.9,.25,1.15) both; }
+.reveal { animation: slideup .6s cubic-bezier(.2,1.25,.35,1) both; }
+@keyframes slideup { from { opacity: 0; transform: translateY(60px) scale(.94); } to { opacity: 1; transform: none; } }
 .find { display: flex; align-items: center; gap: 12px; }
 .find .gem { flex: none; animation: gemin .7s cubic-bezier(.2,.9,.3,1.5) both; }
 .find .gem.t4, .find .gem.t5 { animation: gemin .7s cubic-bezier(.2,.9,.3,1.5) both, shine 1.6s .7s ease-in-out infinite; }
@@ -287,8 +288,9 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
 .big { font: 900 76px/.95 var(--display); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
 .big small { font-size: 30px; margin-left: 4px; color: var(--dim); }
 .rank { font-weight: 700; font-size: 17px; margin: 4px 0 12px; color: var(--sand); transform-origin: left center; }
-.rank.stamp { animation: stamp .5s 1.4s cubic-bezier(.2,.9,.3,1.5) both; }
-@keyframes stamp { 0% { opacity: 0; transform: scale(1.6) rotate(-4deg); } 100% { opacity: 1; transform: none; } }
+.rank.pending { opacity: 0; }
+.rank.stamp { animation: stamp .55s cubic-bezier(.2,.9,.3,1.5) both; }
+@keyframes stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-6deg); filter: blur(3px); } 60% { opacity: 1; transform: scale(.94) rotate(1deg); filter: none; } 100% { opacity: 1; transform: none; } }
 .curve { height: 150px; margin: 0 0 14px; }
 .curve svg { display: block; }
 .curve .line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.6s .3s ease-out forwards; }
@@ -321,6 +323,43 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
 .tierline.gone { animation: fadeout .5s forwards; }
 @keyframes fadeout { to { opacity: 0; } }
 
+/* ---------- Suspense ---------- */
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 75% 65% at 50% 55%, transparent 40%, rgba(5, 3, 2, .82) 100%);
+  transition: opacity .6s ease;
+}
+body.tense .vignette { opacity: 1; }
+.vignette.danger { opacity: 1; background: radial-gradient(ellipse 80% 70% at 50% 50%, transparent 45%, rgba(160, 20, 10, .55) 100%); animation: danger 1s ease-in-out infinite; }
+@keyframes danger { 0%, 100% { opacity: .55; } 15% { opacity: 1; } 35% { opacity: .7; } 50% { opacity: .95; } }
+.flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; background: #fff7e6; opacity: 0; }
+.flash.go { animation: flash .6s ease-out; }
+@keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.flygem { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255,255,255,.8)); }
+.flygem svg { display: block; }
+
+.chunk { transform-origin: 50% 100%; }
+.chunk span { position: relative; z-index: 1; }
+.chunk .cracks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
+.chunk .cracks path { fill: none; stroke: #1d120c; stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; stroke-dasharray: 80; stroke-dashoffset: 80; transition: opacity .1s, stroke-dashoffset .25s ease-out; }
+.chunk .cracks path.on { opacity: .9; stroke-dashoffset: 0; }
+.hint.sinking { color: var(--sand); font-weight: 700; font-size: 14px; animation: sinkpulse 1s ease-in-out infinite; }
+@keyframes sinkpulse { 50% { opacity: .45; } }
+
+.tierline { transition: opacity .4s; }
+.tierline.lit { animation: lit .6s ease-out; }
+@keyframes lit { 0% { filter: brightness(2.4) drop-shadow(0 0 6px #fff); } 100% { filter: none; } }
+.tierline.passed { opacity: .35; }
+.tierline.hit { animation: lit 1s ease-out; }
+.ring.low { animation: ringshake .22s linear infinite; }
+@keyframes ringshake { 25% { transform: translate(-1px, 1px) rotate(-2deg); } 75% { transform: translate(1px, -1px) rotate(2deg); } }
+.banner b.tick { animation: tick .5s cubic-bezier(.2,.9,.3,1.6) both; }
+@keyframes tick { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
 /* ---------- Sizes ---------- */
 @media (max-width: 420px) {
   h1 { font-size: 40px; }
@@ -345,7 +384,7 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
   #screenHome, #screenEnd { padding-top: 0; }
   #screenGame .reveal { margin-top: 0; }
   .banner { left: 26%; }
-  .toast { left: 26%; top: 30%; }
+  .toast { left: 26%; }
 }
 
 /* Short upright screens (a closed Duo): a slimmer result card so the

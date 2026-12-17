@@ -7,6 +7,10 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
 - Full-screen drill scene with a HUD (depth, 7 progress squares, score), a prompt card,
   a countdown ring, and dashed rarity lines below the drill showing where each kind of
   answer lands; your answer drops as a rock chunk to its line and the drill follows
+- Suspenseful reveal: your answer isn't scored on screen until it lands. The chunk stops
+  on every rarity line, trembling and cracking with a heartbeat and a rising hum, and
+  either breaks through or settles; the camera zooms in and the edges darken while it sinks
+- Last five seconds of the clock: heartbeat and a red pulse around the screen
 - Answers are scored by rarity and turn up a gem: Pebble (10 pts), Quartz (30),
   Amethyst (45), Emerald (60), Ruby (85), Diamond (100)
 - Every point drills 10 m deeper through the rock layers; a perfect dig is 7,000 m

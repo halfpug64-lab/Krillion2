@@ -281,6 +281,49 @@
     },
     miss() { this.tone(330, 0.25, { type: "triangle", vol: 0.15, to: 260 }); this.tone(247, 0.45, { type: "triangle", vol: 0.15, at: 0.2, to: 180 }); },
     fizzle() { this.noise(0.5, { vol: 0.18, freq: 3000, sweepTo: 200, type: "bandpass" }); },
+    heartbeat() { this.tone(62, 0.14, { vol: 0.7, to: 42 }); this.tone(56, 0.16, { vol: 0.5, at: 0.2, to: 38 }); },
+    drum() { this.noise(0.16, { vol: 0.35, freq: 160, q: 2 }); this.tone(105, 0.18, { vol: 0.35, to: 55 }); },
+    go() { this.tone(660, 0.1, { type: "triangle", vol: 0.2 }); this.tone(990, 0.3, { type: "triangle", vol: 0.22, at: 0.09 }); },
+    crack() { this.noise(0.14, { vol: 0.4, freq: 2600, type: "highpass" }); this.tone(240, 0.09, { type: "square", vol: 0.07, to: 120 }); },
+    impact(tier) {
+      this.tone(78 - tier * 5, 0.55 + tier * 0.12, { vol: 0.7, to: 28 });
+      this.noise(0.45 + tier * 0.1, { vol: 0.32, freq: 420 });
+    },
+    // A rising hum while the answer sinks; each line passed pushes it higher.
+    riser() {
+      if (!this.ok()) return { set() {}, stop() {} };
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+      const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+      o.type = "sawtooth"; o2.type = "sawtooth";
+      o.frequency.value = 70; o2.frequency.value = 70.8;
+      f.type = "lowpass"; f.frequency.value = 500; f.Q.value = 6;
+      lfo.frequency.value = 7; lg.gain.value = 0.04;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.07, t + 0.3);
+      lfo.connect(lg).connect(g.gain);
+      o.connect(f); o2.connect(f); f.connect(g).connect(this.master);
+      [o, o2, lfo].forEach((x) => x.start(t));
+      const ctx = this.ctx;
+      return {
+        set(level) {
+          const n = ctx.currentTime;
+          const fr = 70 * Math.pow(1.22, level);
+          o.frequency.exponentialRampToValueAtTime(fr, n + 0.25);
+          o2.frequency.exponentialRampToValueAtTime(fr * 1.012, n + 0.25);
+          f.frequency.exponentialRampToValueAtTime(500 + level * 380, n + 0.25);
+          lfo.frequency.setValueAtTime(7 + level * 2.5, n);
+        },
+        stop() {
+          const n = ctx.currentTime;
+          g.gain.cancelScheduledValues(n);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), n);
+          g.gain.exponentialRampToValueAtTime(0.0001, n + 0.15);
+          [o, o2, lfo].forEach((x) => x.stop(n + 0.2));
+        },
+      };
+    },
     fanfare() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.6, { type: "triangle", vol: 0.15, at: i * 0.12 }));
       [523.25, 659.25, 783.99].forEach((f) => this.tone(f, 1.2, { type: "sine", vol: 0.08, at: 0.5 }));
@@ -324,15 +367,16 @@
     const c = fxc;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, innerWidth, innerHeight);
-    const offX = coreRect.left + core.clientLeft;
-    const offY = coreRect.top + core.clientTop - view.off + view.shakeY;
+    const z = view.z;
+    const offX = coreRect.left + view.tx + view.shakeX;
+    const offY = coreRect.top + view.ty + view.shakeY;
 
     for (let pass = 0; pass < 2; pass++) {
       const world = pass === 0;
       c.save();
       if (world) {
         c.beginPath();
-        c.rect(offX, coreRect.top + core.clientTop, core.clientWidth, core.clientHeight);
+        c.rect(coreRect.left, coreRect.top, core.clientWidth, core.clientHeight);
         c.clip();
       }
       for (let i = parts.length - 1; i >= 0; i--) {
@@ -345,10 +389,11 @@
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.rot += p.vr * dt;
         const k = p.life / p.max;
-        const x = world ? offX + p.x + view.shakeX : p.x;
-        const y = world ? offY + p.y : p.y;
+        const x = world ? offX + p.x * z : p.x;
+        const y = world ? offY + p.y * z : p.y;
         c.save();
         c.translate(x, y);
+        if (world) c.scale(z, z);
         c.rotate(p.rot);
         c.fillStyle = p.color;
         c.strokeStyle = p.color;
@@ -372,6 +417,7 @@
             break;
           case "spark": {
             c.globalAlpha = Math.sin(k * Math.PI);
+            c.shadowColor = p.color; c.shadowBlur = 10;
             const s = p.size * (0.6 + Math.sin(k * Math.PI) * 0.6);
             c.beginPath();
             c.moveTo(0, -s); c.quadraticCurveTo(0, 0, s, 0); c.quadraticCurveTo(0, 0, 0, s);
@@ -436,7 +482,7 @@
   const view = {
     cur: 0, tween: null, gems: [], shown: 0, off: 0, anchor: null, shakeX: 0, shakeY: 0, shakeBoost: 0,
     spin: 0, drilling: false, layer: -1, w: 0, sceneW: 0, cx: 0, H: 0, clouds: [], els: null,
-    chunk: null, screen: "home", edgeKey: "",
+    chunk: null, screen: "home", edgeKey: "", z: 1, tx: 0, ty: 0, camY: null, top: 0, bottom: 0, suspense: false, riser: null, endLive: false, pivot: 0,
   };
 
   function mixHex(a, b, t) {
@@ -461,7 +507,7 @@
     const sceneW = wide ? Math.max(260, Math.round(mainLeft - 10)) : w;
     const H = Math.round(yFor(BOTTOM_M));
     const rand = mulberry32(42);
-    const cx = Math.round(sceneW * 0.46);
+    const cx = Math.round(sceneW * (sceneW < 520 ? 0.4 : 0.46));
     const wave = (y0, amp, ph) => {
       const pts = [];
       for (let x = 0; x <= w + 20; x += 20) pts.push(`${x},${(y0 + Math.sin(x / 55 + ph) * amp + (rand() - 0.5) * 3).toFixed(1)}`);
@@ -548,7 +594,7 @@
     const keep = [...coreInner.querySelectorAll(".chunk, .floater")];
     coreInner.innerHTML = s;
     keep.forEach((el) => coreInner.appendChild(el));
-    Object.assign(view, { w, sceneW, cx, H, chimney: { x: cx - 36.5, y: SKY - 40 } });
+    Object.assign(view, { w, sceneW, cx, H, pivot: sceneW - 8, chimney: { x: cx - 36.5, y: SKY - 40 } });
     const svg = coreInner.firstElementChild;
     view.els = {
       shaftO: svg.querySelector("#shaftOuter"), shaftI: svg.querySelector("#shaftInner"),
@@ -571,10 +617,10 @@
     if (!view.els) return;
     view.els.tiers.innerHTML = TIERS.map((t, i) => {
       const y = yFor(base + t.pts * M_PER_PT);
-      const label = `${t.name} · ${fmt(t.pts * M_PER_PT)} m`;
+      const label = view.sceneW < 520 ? `${fmt(t.pts * M_PER_PT)} m` : `${t.name} · ${fmt(t.pts * M_PER_PT)} m`;
       const lw = Math.round(label.length * 6.6 + 34);
       const x1 = view.sceneW - 8;
-      return `<g class="tierline${hitTier === i ? " hit" : ""}" style="--i:${animate ? i : 0}">
+      return `<g class="tierline${hitTier === i ? " hit" : ""}" id="tl${i}" style="--i:${animate ? i : 0}">
         <path d="M0 ${y} H ${x1 - lw - 4}" stroke="${t.color}" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="6 6"/>
         <rect x="${x1 - lw}" y="${y - 11}" width="${lw}" height="22" rx="11" fill="rgba(15,10,8,0.85)" stroke="${t.color}" stroke-opacity="0.6"/>
         <g transform="translate(${x1 - lw + 5} ${y - 8})">${gemSVG(i, 16, "")}</g>
@@ -592,6 +638,10 @@
   function anchorTarget(ph) {
     const wide = wideMQ.matches;
     if (view.screen === "game") {
+      if (view.suspense) {
+        if (wide) return ph * 0.5;
+        return ($("ask").getBoundingClientRect().bottom + ph) / 2 + 30;
+      }
       if (wide) return ph * 0.3;
       const hud = document.querySelector(".hud").getBoundingClientRect().bottom;
       const rv = $("reveal");
@@ -599,7 +649,8 @@
         // Result showing: pan up so the drill works in the gap above the card.
         return Math.max(hud + 40, Math.min(hud + 90, rv.getBoundingClientRect().top - 310));
       }
-      const b = $("answerRow").getBoundingClientRect().bottom;
+      const ar = $("answerRow");
+      const b = ar.classList.contains("hidden") ? $("ask").getBoundingClientRect().bottom + 20 : ar.getBoundingClientRect().bottom;
       return Math.max(130, Math.min(ph - 310, b + (view.cur < 1 ? 80 : 36)));
     }
     if (view.screen === "home") return wide ? ph * 0.62 : ph * 0.24;
@@ -622,8 +673,17 @@
     });
     const ph = core.clientHeight;
     if (view.anchor === null) view.anchor = anchorTarget(ph);
-    view.off = Math.max(0, Math.min(view.H - ph, y - view.anchor));
-    coreInner.style.transform = `translate(${view.shakeX.toFixed(2)}px, ${(-view.off + view.shakeY).toFixed(2)}px)`;
+    // Camera: keep the focus point (the drill, or the sinking chunk) at the anchor,
+    // zooming around the right end of the rarity labels so they stay on screen.
+    const z = view.z;
+    const focus = view.camY === null ? y : view.camY;
+    view.ty = Math.min(0, Math.max(ph - z * view.H, view.anchor - z * focus));
+    view.tx = view.pivot * (1 - z);
+    view.top = -view.ty / z;
+    view.bottom = (ph - view.ty) / z;
+    view.off = view.top;
+    coreInner.style.transformOrigin = "0 0";
+    coreInner.style.transform = `translate(${(view.tx + view.shakeX).toFixed(2)}px, ${(view.ty + view.shakeY).toFixed(2)}px) scale(${z.toFixed(4)})`;
     const txt = fmt(view.cur) + " m";
     if ($("depthNum").textContent !== txt) $("depthNum").textContent = txt;
     syncEdge(ph);
@@ -632,20 +692,19 @@
   // Paint the page background with the colors the scene shows, top to bottom,
   // so the strip iOS reserves on the right edge matches what's next to it.
   function syncEdge(ph) {
-    const key = Math.round(view.off) + ":" + ph;
+    const key = Math.round(view.top) + ":" + Math.round(view.z * 100) + ":" + ph;
     if (key === view.edgeKey) return;
     view.edgeKey = key;
-    const top = view.off, bot = view.off + ph;
+    const top = view.top, bot = view.bottom, z = view.z;
+    const px = (wy) => Math.round((wy - top) * z) + "px";
     const stops = [];
-    if (top < SKY) {
-      stops.push(`${skyAt(top)} 0px`, `${skyAt(Math.min(SKY, bot))} ${Math.round(Math.min(SKY, bot) - top)}px`);
-    }
+    if (top < SKY) stops.push(`${skyAt(top)} 0px`, `${skyAt(Math.min(SKY, bot))} ${px(Math.min(SKY, bot))}`);
     LAYERS.forEach((L, i) => {
       const a = i === 0 ? SKY : yFor(L.top);
       const b = i + 1 < LAYERS.length ? yFor(LAYERS[i + 1].top) : view.H;
       if (b < top || a > bot) return;
       const c = L.deco === "magma" ? "#9a3412" : L.color;
-      stops.push(`${c} ${Math.round(Math.max(a, top) - top)}px`, `${c} ${Math.round(Math.min(b, bot) - top)}px`);
+      stops.push(`${c} ${px(Math.max(a, top))}`, `${c} ${px(Math.min(b, bot))}`);
     });
     if (!stops.length) return;
     const html = document.documentElement.style;
@@ -712,29 +771,153 @@
     Sound.drill(dur / 1000);
   }
 
-  // The typed answer drops as a rock chunk to its rarity line.
-  function sinkChunk(text, tier, toM, onLand) {
+  // The typed answer drops as a rock chunk. It stops at every rarity line on the
+  // way down, shaking and cracking, and either breaks through or settles there.
+  const HOLD = [480, 600, 720, 860, 1000, 1150]; // ms spent on each line, longer the deeper
+  function sinkChunk(text, tier, base, onLand) {
     const el = document.createElement("div");
     el.className = "chunk";
-    el.textContent = text;
+    el.innerHTML = `<span>${esc(text)}</span><svg class="cracks" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M18 0 L24 14 L19 22 L27 40"/><path d="M70 0 L64 12 L72 20 L66 40"/><path d="M0 22 L14 20 L22 26 L40 24"/>
+      <path d="M100 16 L86 20 L80 15 L58 19"/><path d="M44 0 L48 10 L42 18 L50 30 L46 40"/></svg>`;
     coreInner.appendChild(el);
-    const y0 = yFor(view.cur) + 8, y1 = yFor(toM);
-    view.chunk = { el, y0, y1, t0: performance.now(), dur: reduceMotion ? 1 : 520 + Math.sqrt(y1 - y0) * 22, landed: false, tier, onLand, rot: rnd(-12, 12) };
-    placeChunk(y0, 0);
+    const y0 = yFor(base) + 4;
+    view.chunk = {
+      el, lines: TIERS.slice(0, tier + 1).map((t) => yFor(base + t.pts * M_PER_PT)), final: tier,
+      seg: 0, phase: "fall", t0: performance.now(), yFrom: y0, y: y0, squash: 0, rot: rnd(-10, 10), rotNow: 0, cracks: 0, onLand, done: false,
+    };
+    view.suspense = true;
+    view.riser = Sound.riser();
+    document.body.classList.add("tense");
+    placeChunk(0);
   }
-  function placeChunk(y, rot) {
+  function placeChunk(jx) {
     const c = view.chunk;
-    c.el.style.transform = `translate(${view.cx}px, ${y}px) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg)`;
+    c.el.style.transform = `translate(${(view.cx + jx).toFixed(1)}px, ${c.y.toFixed(1)}px) translate(-50%, -100%) rotate(${c.rotNow.toFixed(2)}deg) scale(${(1 + c.squash).toFixed(3)}, ${(1 - c.squash).toFixed(3)})`;
+  }
+  function setCracks(c, n) {
+    c.cracks = n;
+    c.el.querySelectorAll(".cracks path").forEach((p, i) => p.classList.toggle("on", i < n));
+  }
+  function lineClass(i, cls) {
+    const g = view.els && view.els.tiers.querySelector("#tl" + i);
+    if (!g) return;
+    g.classList.remove(cls);
+    void g.getBBox;
+    requestAnimationFrame(() => g.classList.add(cls));
+  }
+  function chunkDebris(c, n, power) {
+    for (let k = 0; k < n; k++) {
+      emit({ world: true, kind: k % 3 ? "chunk" : "dust", x: view.cx + rnd(-40, 40), y: c.y - rnd(0, 12), vx: rnd(-140, 140) * power, vy: rnd(-200, -40) * power, g: 520,
+        size: rnd(2.5, 6), color: k % 2 ? "#8a6d5a" : "#5c4536", life: rnd(0.4, 0.85), rot: rnd(0, 6), vr: rnd(-10, 10) });
+    }
+  }
+  function stepChunk(now, dt) {
+    const c = view.chunk;
+    if (!c) return;
+    if (c.done) {
+      if (yFor(view.cur) >= c.y - 14) crumbleChunk();
+      return;
+    }
+    const el = now - c.t0;
+    let jx = 0;
+    if (c.phase === "fall") {
+      const target = c.lines[c.seg];
+      const dur = reduceMotion ? 1 : 240 + Math.min(260, (target - c.yFrom) * 0.7);
+      const t = Math.min(1, el / dur);
+      c.y = c.yFrom + (target - c.yFrom) * t * t;
+      c.rotNow = c.rot * Math.sin(t * Math.PI);
+      c.squash *= Math.pow(0.02, dt);
+      if (Math.random() < 0.8) emit({ world: true, kind: "dust", x: view.cx + rnd(-30, 30), y: c.y - rnd(10, 30), vx: rnd(-20, 20), vy: rnd(-50, -15), size: rnd(1.5, 3), color: "#d9b89a", life: 0.6 });
+      if (t >= 1) {
+        // Thud onto a line: will it hold?
+        c.y = target; c.phase = "hold"; c.t0 = now; c.hold = reduceMotion ? 250 : HOLD[c.seg];
+        c.squash = 0.2;
+        view.shakeBoost = Math.max(view.shakeBoost, 2.5 + c.seg * 0.8);
+        Sound.crack(); Sound.heartbeat();
+        if (view.riser) view.riser.set(c.seg + 1);
+        setCracks(c, Math.min(5, c.seg + 1));
+        lineClass(c.seg, "lit");
+        chunkDebris(c, 8, 0.6);
+      }
+    } else {
+      const k = el / c.hold;
+      c.squash *= Math.pow(0.02, dt);
+      // Trembles harder the longer it holds.
+      c.rotNow = Math.sin(el / 30) * (0.6 + k * 2.6);
+      jx = reduceMotion ? 0 : rnd(-1, 1) * (0.5 + k * 2.5);
+      if (el >= c.hold) {
+        if (c.seg >= c.final) { landChunk(c); return; }
+        // Breaks through and keeps falling.
+        Sound.crack();
+        lineClass(c.seg, "passed");
+        chunkDebris(c, 14, 1);
+        view.shakeBoost = Math.max(view.shakeBoost, 4);
+        c.seg++; c.phase = "fall"; c.t0 = now; c.yFrom = c.y; c.squash = -0.14;
+      }
+    }
+    placeChunk(jx);
+  }
+  function landChunk(c) {
+    c.done = true;
+    c.rotNow = 0; c.squash = 0.28;
+    placeChunk(0);
+    view.suspense = false;
+    document.body.classList.remove("tense");
+    if (view.riser) { view.riser.stop(); view.riser = null; }
+    const tier = c.final;
+    Sound.impact(tier);
+    view.shakeBoost = 6 + tier * 1.6;
+    lineClass(tier, "hit");
+    const color = TIERS[tier].color;
+    for (let k = 0; k < 24 + tier * 8; k++) {
+      const a = rnd(3.2, 6.2), sp = rnd(90, 260 + tier * 30);
+      emit({ world: true, kind: k % 2 ? "shard" : "spark", x: view.cx, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 320, drag: 0.96,
+        size: rnd(2, 5), color: k % 3 ? color : "#fff", life: rnd(0.5, 1.1), rot: rnd(0, 6), vr: rnd(-6, 6) });
+    }
+    emit({ world: true, kind: "ring", x: view.cx, y: c.y, size: 70 + tier * 10, color, life: 0.6 });
+    if (tier >= 4 && !reduceMotion) { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+    c.onLand && c.onLand();
   }
   function crumbleChunk() {
     const c = view.chunk;
     if (!c) return;
-    for (let k = 0; k < 14; k++) {
-      emit({ world: true, kind: "chunk", x: view.cx + rnd(-30, 30), y: c.y1 + rnd(-8, 8), vx: rnd(-120, 120), vy: rnd(-160, -20), g: 480,
-        size: rnd(3, 7), color: k % 2 ? "#8a6d5a" : "#5c4536", life: rnd(0.5, 0.9), rot: rnd(0, 6), vr: rnd(-10, 10) });
-    }
+    chunkDebris(c, 16, 0.9);
     c.el.remove();
     view.chunk = null;
+  }
+  // Stop any sinking in progress (leaving, or skipping ahead).
+  function endSuspense() {
+    if (view.riser) { view.riser.stop(); view.riser = null; }
+    view.suspense = false;
+    document.body.classList.remove("tense");
+    if (view.chunk) { view.chunk.el.remove(); view.chunk = null; }
+  }
+
+  // A gem flies from where the answer landed up into its progress square.
+  function flyGem(tier, done) {
+    const c = view.chunk;
+    const pip = $("pips").children[game.round - 1];
+    if (reduceMotion || !c || !pip) { done(); return; }
+    const a = c.el.getBoundingClientRect(), b = pip.getBoundingClientRect();
+    const x0 = a.left + a.width / 2 - 16, y0 = a.top - 10, x1 = b.left + b.width / 2 - 16, y1 = b.top + b.height / 2 - 16;
+    const g = document.createElement("div");
+    g.className = "flygem";
+    g.innerHTML = gemSVG(tier, 32, "");
+    document.body.appendChild(g);
+    const mx = (x0 + x1) / 2 + rnd(-60, 60), my = Math.min(y0, y1) - 60;
+    const anim = g.animate([
+      { transform: `translate(${x0}px, ${y0}px) scale(0.4) rotate(0deg)`, opacity: 0 },
+      { transform: `translate(${x0}px, ${y0 - 40}px) scale(1.6) rotate(-30deg)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${mx}px, ${my}px) scale(1.2) rotate(180deg)`, offset: 0.6 },
+      { transform: `translate(${x1}px, ${y1}px) scale(0.45) rotate(360deg)`, opacity: 1 },
+    ], { duration: 950, easing: "cubic-bezier(.45,0,.35,1)" });
+    anim.onfinish = () => {
+      g.remove();
+      burstAt(x1 + 16, y1 + 16, tier, 10);
+      Sound.tone(1320, 0.18, { type: "triangle", vol: 0.12 });
+      done();
+    };
   }
 
   function setGems(results) {
@@ -765,25 +948,17 @@
     const ph = core.clientHeight;
     const target = anchorTarget(ph);
     view.anchor = view.anchor === null || reduceMotion ? target : view.anchor + (target - view.anchor) * Math.min(1, dt * 5);
-
-    // Sinking answer chunk: falls like a stone, then waits for the drill.
-    const ch = view.chunk;
-    if (ch) {
-      if (!ch.landed) {
-        const t = Math.min(1, (now - ch.t0) / ch.dur);
-        const y = ch.y0 + (ch.y1 - ch.y0) * t * t;
-        placeChunk(y, Math.sin(t * 9) * ch.rot);
-        if (Math.random() < 0.6) emit({ world: true, kind: "dust", x: view.cx + rnd(-20, 20), y: y - 10, vx: rnd(-30, 30), vy: rnd(-40, -10), size: rnd(1.5, 3), color: "#d9b89a", life: 0.5 });
-        if (t >= 1) {
-          ch.landed = true;
-          placeChunk(ch.y1, 0);
-          view.shakeBoost = 5;
-          ch.onLand && ch.onLand();
-        }
-      } else if (yFor(view.cur) >= ch.y1 - 14) {
-        crumbleChunk();
-      }
+    const focusT = view.chunk && !view.chunk.done ? view.chunk.y : yFor(view.cur);
+    const followNow = view.camY === null || reduceMotion || (view.tween && !view.suspense);
+    view.camY = followNow ? focusT : view.camY + (focusT - view.camY) * Math.min(1, dt * 7);
+    const zT = view.suspense && !reduceMotion ? 1.14 : 1;
+    view.z += (zT - view.z) * Math.min(1, dt * 3);
+    if (view.screen === "end" && view.endLive) {
+      $("endDepth").textContent = fmt(view.cur);
+      $("endPts").textContent = fmt(view.cur / M_PER_PT);
     }
+
+    stepChunk(now, dt);
 
     if (view.tween) {
       const tw = view.tween;
@@ -830,7 +1005,7 @@
 
     if (!reduceMotion && view.els) {
       smokeT -= dt;
-      if (smokeT <= 0 && view.off < SKY) {
+      if (smokeT <= 0 && view.top < SKY) {
         smokeT = 0.28;
         emit({ world: true, kind: "smoke", x: view.chimney.x + rnd(-1, 1), y: view.chimney.y, vx: rnd(4, 14), vy: rnd(-26, -16), size: rnd(3, 5), color: "#efe3d3", life: rnd(2, 2.8), drag: 1 });
       }
@@ -842,7 +1017,7 @@
       }
       magmaT -= dt;
       const magmaY = yFor(LAYERS[LAYERS.length - 1].top);
-      if (magmaT <= 0 && view.off + ph > magmaY) {
+      if (magmaT <= 0 && view.bottom > magmaY) {
         magmaT = 0.1;
         const kind = Math.random() < 0.5 ? "bubble" : "ember";
         emit({ world: true, kind, x: rnd(0, view.w), y: rnd(magmaY + 40, view.H), vx: rnd(-8, 8), vy: rnd(-50, -20), size: kind === "bubble" ? rnd(2, 5) : rnd(1, 2.2),
@@ -979,6 +1154,9 @@
     $("promptText").innerHTML = prompt.q.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
     const fb = $("feedback");
     fb.textContent = ""; fb.className = "feedback";
+    const hint = document.querySelector("#ask .hint");
+    hint.textContent = "▾ rarer answers drill deeper ▾";
+    hint.classList.remove("sinking");
     $("ask").classList.remove("hidden");
     $("answerRow").classList.remove("hidden");
     $("reveal").classList.add("hidden");
@@ -1001,13 +1179,15 @@
     const step = () => {
       if (n > 0) {
         banner.innerHTML = `Lowering the drill · clock starts in <b class="tick">${n}</b>`;
-        Sound.count(false);
+        Sound.drum();
+        view.shakeBoost = Math.max(view.shakeBoost, 1.5);
         n--;
         countTimer = setTimeout(step, 800);
       } else {
-        banner.classList.add("hidden");
-        Sound.count(true);
+        banner.innerHTML = `<b class="tick">Go!</b>`;
+        Sound.go();
         startClock();
+        countTimer = setTimeout(() => banner.classList.add("hidden"), 500);
       }
     };
     step();
@@ -1029,6 +1209,10 @@
     document.querySelector(".ring").classList.toggle("low", low);
   }
 
+  function setDanger(on) {
+    $("vignette").classList.toggle("danger", on);
+  }
+
   function tick() {
     const left = Math.max(0, game.deadline - performance.now());
     const sec = Math.ceil(left / 1000);
@@ -1036,11 +1220,14 @@
     if (sec !== game.lastSec) {
       game.lastSec = sec;
       if (low && sec > 0) {
+        // Last five seconds: heartbeat and a red pulse at the edges.
+        Sound.heartbeat();
         Sound.tick(true);
         const b = $("timerNum"); b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
       }
     }
     setRing(left / (SECONDS * 1000), sec, low);
+    setDanger(low && left > 0);
     if (left <= 0) { Sound.fizzle(); endRound(null, "time"); }
   }
 
@@ -1072,8 +1259,10 @@
     clearInterval(timerId);
     clearTimeout(countTimer);
     $("banner").classList.add("hidden");
-    $("guessInput").disabled = true;
-    $("guessInput").blur();
+    setDanger(false);
+    const input = $("guessInput");
+    input.disabled = true;
+    input.blur();
 
     const tier = hit ? hit.tier : -1;
     const pts = hit ? TIERS[tier].pts : 0;
@@ -1081,36 +1270,41 @@
     game.results.push({ q: game.prompt.q, answer: hit ? hit.display : null, tier, pts });
     game.round++;
     persistProgress(false);
-    renderPips(game.results, game.round);
-    setScore(totalPts(), true);
     const target = setGems(game.results);
     view.shown = Math.min(view.shown, view.gems.length);
+    buildReveal(hit, why, tier, pts);
+    $("answerRow").classList.add("hidden");
 
     if (hit) {
-      sinkChunk(hit.display, tier, base + pts * M_PER_PT, () => {
-        drawTierLines(base, tier, false);
-        Sound.gem(tier);
-        const p = { x: view.cx, y: yFor(base + pts * M_PER_PT) };
-        for (let k = 0; k < 18; k++) {
-          const a = rnd(3.3, 6.1), sp = rnd(80, 240);
-          emit({ world: true, kind: k % 2 ? "shard" : "spark", x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 300, drag: 0.96,
-            size: rnd(2, 5), color: k % 3 ? TIERS[tier].color : "#fff", life: rnd(0.5, 1), rot: rnd(0, 6), vr: rnd(-6, 6) });
-        }
-        emit({ world: true, kind: "ring", x: p.x, y: p.y, size: 60, color: TIERS[tier].color, life: 0.6 });
+      // Nothing is revealed until the chunk settles on its line.
+      const hint = document.querySelector("#ask .hint");
+      hint.textContent = `"${hit.display}" is sinking…`;
+      hint.classList.add("sinking");
+      sinkChunk(hit.display, tier, base, () => {
+        hint.classList.remove("sinking");
+        hint.innerHTML = `Landed on <b style="color:${TIERS[tier].color}">${TIERS[tier].name}</b>`;
+        flyGem(tier, () => { renderPips(game.results, game.round); setScore(totalPts(), true); });
         if (tier >= 4) confetti(tier);
         setTimeout(() => {
+          showReveal(hit, pts);
           drillTo(target, 800 + tier * 130, () => {
             floater(`+${fmt(pts * M_PER_PT)} m`);
             const b = $("depthBox"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
             clearTierLines();
           });
-        }, reduceMotion ? 0 : 350);
+        }, reduceMotion ? 0 : 650);
       });
     } else {
       Sound.miss();
       clearTierLines();
+      renderPips(game.results, game.round);
+      setScore(totalPts(), false);
+      view.shakeBoost = 3;
+      setTimeout(() => showReveal(null, 0), reduceMotion ? 0 : 400);
     }
+  }
 
+  function buildReveal(hit, why, tier) {
     $("resultBox").innerHTML = hit
       ? `${gemSVG(tier, 52)}<div class="what"><span class="ans">${esc(hit.display)}</span><span class="tier" style="color:${TIERS[tier].color}">${TIERS[tier].name} · ${TIERS[tier].why.toLowerCase()}</span></div><span class="gain">+<span id="gainNum">0</span> m</span>`
       : `${gemSVG(-1, 52)}<div class="what"><span class="ans miss">${why === "time" ? "Out of time" : "Passed"}</span><span class="tier">The drill didn't move</span></div><span class="gain">+0 m</span>`;
@@ -1124,12 +1318,15 @@
       `<p>Rare answers you could have used:</p><div class="picks">${rare.map((a, i) => `<span class="chip" style="--i:${i}">${gemSVG(a.tier, 18)}${esc(a.display)}</span>`).join("")}</div>` +
       `<p>Most people say: ${common.map((a) => esc(a.display)).join(", ")}. ${game.index.answers.length} answers accepted.</p>`;
     $("nextBtn").textContent = game.round >= ROUNDS ? "See your dig log" : "Next prompt";
+  }
+
+  function showReveal(hit, pts) {
+    if (view.screen !== "game") return;
     $("ask").classList.add("hidden");
-    $("answerRow").classList.add("hidden");
     const rv = $("reveal");
     rv.classList.remove("hidden");
     rv.style.animation = "none"; void rv.offsetWidth; rv.style.animation = "";
-    if (hit) countUp($("gainNum"), pts * M_PER_PT, 900, fmt, 300);
+    if (hit) countUp($("gainNum"), pts * M_PER_PT, 900, fmt, 250);
   }
 
   function finish() {
@@ -1191,7 +1388,8 @@
     $("endLabel").textContent = mode === "daily" ? `Dig #${day} log` : "Practice dig log";
     $("endRank").textContent = rankFor(m);
     const rank = document.querySelector(".rank");
-    rank.classList.remove("stamp"); void rank.offsetWidth; rank.classList.add("stamp");
+    rank.classList.remove("stamp");
+    rank.classList.add("pending");
     $("endLog").innerHTML = record.results.map((r, i) =>
       `<li style="--i:${i}"><span class="q">${esc(r.q)}</span><span class="a">${r.answer ? esc(r.answer) : "No answer"}</span> ${chip(r.tier)} <span class="p">+${fmt(r.pts * M_PER_PT)} m</span></li>`
     ).join("");
@@ -1202,16 +1400,27 @@
     show("end");
     curveW = $("curve").clientWidth;
     drawCurve();
-    countUp($("endDepth"), m, 1800, fmt, 200);
-    countUp($("endPts"), record.score, 1800, fmt, 200);
+    $("endDepth").textContent = "0";
+    $("endPts").textContent = "0";
 
     // Replay the whole dig from the surface, gems bursting out on the way down.
     placeScene([]);
     setGems(record.results);
     view.shown = 0;
-    if (m > 0) drillTo(m, 2600, () => { if (fresh) Sound.fanfare(); });
-    else placeScene(record.results);
-    if (fresh && record.score >= 500) setTimeout(() => confetti(5), 2700);
+    const slam = () => {
+      view.endLive = false;
+      $("endDepth").textContent = fmt(m);
+      $("endPts").textContent = fmt(record.score);
+      rank.classList.remove("pending");
+      void rank.offsetWidth;
+      rank.classList.add("stamp");
+      Sound.impact(3);
+      view.shakeBoost = 7;
+      if (fresh) Sound.fanfare();
+      if (fresh && record.score >= 500) confetti(5);
+    };
+    if (m > 0) { view.endLive = true; drillTo(m, 3200, slam); }
+    else { placeScene(record.results); slam(); }
   }
 
   async function share() {
@@ -1250,6 +1459,9 @@
     clearTimeout(countTimer);
     clearInterval(timerId);
     $("banner").classList.add("hidden");
+    setDanger(false);
+    endSuspense();
+    view.endLive = false;
     if (game) { game.locked = true; game.waiting = false; }
     if (game && game.mode === "daily" && game.round >= ROUNDS && view.screen === "game" && !store.days[game.day]) { finish(); return; }
     renderHome();
@@ -1272,7 +1484,7 @@
   $("nextBtn").addEventListener("click", () => {
     Sound.unlock();
     // Snap any animation still running, then go on.
-    if (view.chunk) crumbleChunk();
+    if (view.chunk) { if (!view.chunk.done) endSuspense(); else crumbleChunk(); }
     if (view.tween) { const tw = view.tween; view.tween = null; view.drilling = false; view.cur = tw.to; tw.onDone = null; }
     view.shown = view.gems.length; renderGems(false);
     view.tierBase = undefined; if (view.els) view.els.tiers.innerHTML = "";
