@@ -410,12 +410,14 @@
   }
 
   async function share() {
+    if (navigator.share) {
+      try { await navigator.share({ text: lastShare }); return; }
+      catch (err) { if (err && err.name === "AbortError") return; }
+    }
     try {
-      if (navigator.share) { await navigator.share({ text: lastShare }); return; }
       await navigator.clipboard.writeText(lastShare);
       $("shareNote").textContent = "Copied to clipboard.";
-    } catch (err) {
-      if (err && err.name === "AbortError") return;
+    } catch {
       $("shareNote").textContent = lastShare;
     }
   }
@@ -424,9 +426,18 @@
   $("playDaily").addEventListener("click", () => startGame("daily"));
   $("playPractice").addEventListener("click", () => startGame("practice"));
   $("againBtn").addEventListener("click", () => startGame("practice"));
+  let leaveArmed = 0;
   $("homeBtn").addEventListener("click", () => {
     if (game && !game.locked && !screens.game.classList.contains("hidden")) {
-      if (!confirm("Leave this flight? The current prompt will count as a miss.")) return;
+      // Two taps to leave mid-prompt, since leaving counts it as a miss.
+      if (Date.now() - leaveArmed > 3000) {
+        leaveArmed = Date.now();
+        const fb = $("feedback");
+        fb.className = "feedback bad";
+        fb.textContent = "Tap Outlier again to leave. This prompt will count as a miss.";
+        return;
+      }
+      leaveArmed = 0;
       clearInterval(timerId);
       if (game.mode === "daily") {
         game.results.push({ q: game.prompt.q, answer: null, tier: -1, pts: 0 });
