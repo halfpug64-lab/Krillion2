@@ -6,97 +6,93 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Outlier">
-<meta name="theme-color" content="#0b1030">
-<title>Outlier</title>
-<meta name="claude:search" content="Outlier is a daily trivia game where you type answers to seven open-ended prompts, 25 seconds each, and rarer correct answers score more. Your score is shown as rocket altitude in kilometers against a sky that darkens into space as you climb. Similar to rare-answer or obscure-answer trivia games like Pointless.">
+<meta name="apple-mobile-web-app-title" content="Core Sample">
+<meta name="theme-color" content="#1c130f">
+<title>Core Sample</title>
+<meta name="claude:search" content="Core Sample is a daily trivia game: seven open-ended prompts, 25 seconds each, one answer per prompt, and rarer correct answers score more. Every point drills your rig 10 meters deeper through an illustrated cross-section of rock layers, and each answer turns up a gem showing how rare it was. Similar to rare-answer trivia games like Pointless.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="stars" aria-hidden="true"></div>
 
-<header class="topbar">
-  <button class="brand" id="homeBtn" aria-label="Home">Outlier</button>
-  <div class="gauge" aria-label="Altitude">
-    <div class="gauge-track"><div class="gauge-fill" id="gaugeFill"></div><span class="rocket" id="rocket">🚀</span></div>
-    <span class="gauge-label" id="gaugeLabel">0 km</span>
-  </div>
+<header class="top">
+  <button class="brand" id="homeBtn" aria-label="Home">Core Sample</button>
+  <span class="daytag" id="dayTag">Dig #1</span>
 </header>
 
-<main id="app">
-
-  <!-- HOME -->
-  <section class="screen" id="screenHome">
-    <div class="card hero">
-      <p class="eyebrow" id="dayLabel">Launch #1</p>
-      <h1>Outlier</h1>
-      <p class="lede">Seven prompts. 25 seconds each. Any correct answer counts, but the <b>rarer</b> your answer, the higher your rocket climbs.</p>
-      <div class="actions">
-        <button class="btn primary" id="playDaily">Launch today's flight</button>
-        <button class="btn ghost" id="playPractice">Practice flight</button>
-      </div>
-      <p class="small" id="dailyNote"></p>
-    </div>
-
-    <div class="card">
-      <h2>How scoring works</h2>
-      <ul class="tierlist" id="tierLegend"></ul>
-      <p class="small">You can keep guessing until the timer runs out. Wrong guesses don't cost you anything, and small typos are forgiven. Max altitude is 700 km.</p>
-    </div>
-
-    <div class="card" id="statsCard">
-      <h2>Your stats</h2>
-      <div class="stats" id="stats"></div>
+<div class="layout">
+  <!-- The drill cross-section: the game's picture, always on screen -->
+  <section class="core" id="core" aria-label="Drill depth">
+    <div class="core-inner" id="coreInner"></div>
+    <div class="readout">
+      <b id="depthNum">0 m</b>
+      <span id="layerName">Surface</span>
     </div>
   </section>
 
-  <!-- GAME -->
-  <section class="screen hidden" id="screenGame">
-    <div class="card play">
-      <div class="playhead">
-        <span class="eyebrow" id="roundLabel">Prompt 1 of 7</span>
-        <span class="timer-num" id="timerNum">25</span>
+  <main class="console">
+
+    <!-- HOME -->
+    <section class="screen" id="screenHome">
+      <h1>Dig for the answer nobody else thought of</h1>
+      <p class="lede">Seven prompts, 25 seconds each, one answer per prompt. Any correct answer counts, but rare ones are worth more. Every point drills you 10 m deeper.</p>
+      <div class="actions">
+        <button class="btn hot" id="playDaily">Start today's dig</button>
+        <button class="btn" id="playPractice">Practice dig</button>
       </div>
-      <div class="timer"><div class="timer-fill" id="timerFill"></div></div>
+      <p class="note" id="dailyNote"></p>
+
+      <h2>What your answer turns up</h2>
+      <ul class="gems" id="gemLegend"></ul>
+
+      <h2>Your digs</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <!-- PLAY -->
+    <section class="screen hidden" id="screenGame">
+      <div class="playhead">
+        <span id="roundLabel">Prompt 1 of 7</span>
+        <span class="secs" id="timerNum">25</span>
+      </div>
+      <div class="fuse"><div class="fuse-fill" id="timerFill"></div></div>
       <h2 class="prompt" id="promptText">…</h2>
 
       <form id="guessForm" autocomplete="off">
         <input id="guessInput" type="text" inputmode="text" enterkeyhint="go"
                autocapitalize="off" autocorrect="off" spellcheck="false"
-               placeholder="Type an answer" aria-label="Your answer">
-        <button class="btn primary" type="submit">Go</button>
+               placeholder="Your one answer" aria-label="Your answer">
+        <button class="btn hot" type="submit">Drill</button>
       </form>
       <div class="feedback" id="feedback" aria-live="polite"></div>
-      <button class="btn link" id="giveUp" type="button">Skip this one</button>
+      <button class="btn quiet" id="giveUp" type="button">Pass on this one</button>
 
       <div class="reveal hidden" id="reveal">
-        <div class="result" id="resultBox"></div>
+        <div class="find" id="resultBox"></div>
         <div class="others" id="othersBox"></div>
-        <button class="btn primary wide" id="nextBtn" type="button">Next</button>
+        <button class="btn hot wide" id="nextBtn" type="button">Next prompt</button>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- END -->
-  <section class="screen hidden" id="screenEnd">
-    <div class="card hero">
-      <p class="eyebrow" id="endLabel">Launch #1 complete</p>
-      <div class="bigscore"><span id="endKm">0</span><small>km</small></div>
-      <p class="rank" id="endRank">Grounded</p>
-      <div class="grid" id="endGrid"></div>
+    <!-- END -->
+    <section class="screen hidden" id="screenEnd">
+      <p class="kicker" id="endLabel">Dig #1 log</p>
+      <div class="big"><span id="endDepth">0</span><small>m</small></div>
+      <p class="rank"><span id="endRank">Barely broke ground</span> · <span id="endPts">0</span> pts</p>
+      <div class="curve" id="curve" aria-label="Depth after each prompt"></div>
       <div class="actions">
-        <button class="btn primary" id="shareBtn">Share result</button>
-        <button class="btn ghost" id="againBtn">Practice flight</button>
+        <button class="btn hot" id="shareBtn">Copy result</button>
+        <button class="btn" id="againBtn">Practice dig</button>
       </div>
-      <p class="small" id="shareNote"></p>
-    </div>
-    <div class="card">
-      <h2>Flight log</h2>
+      <p class="note" id="shareNote"></p>
+      <h2>Dig log</h2>
       <ol class="log" id="endLog"></ol>
-    </div>
-  </section>
+    </section>
 
-</main>
+  </main>
+</div>
 
 <script src="questions.js"></script>
 <script src="game.js"></script>
