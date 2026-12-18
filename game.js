@@ -482,7 +482,7 @@
   // ================= The drill scene (fills the screen) =================
   const core = $("core"), coreInner = $("coreInner");
   const SKY = 1400;      // px of sky above the ground, so the camera can sit low at the surface
-  const PX_PER_M = 0.3;
+  const PX_PER_M = 0.6;   // screen px per meter: sets how far apart the layers and gem lines sit
   const yFor = (m) => SKY + m * PX_PER_M;
   const SKY_STOPS = [[0, "#1b2340"], [0.62, "#b8604a"], [1, "#ffcf8f"]];
   const wideMQ = window.matchMedia("(min-width: 720px) and (orientation: landscape)");
