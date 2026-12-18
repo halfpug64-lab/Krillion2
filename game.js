@@ -83,6 +83,13 @@
     return { answers, keys };
   }
 
+  function randomAnswer(index) {
+    const tiers = [...new Set(index.answers.map((a) => a.tier))];
+    const tier = tiers[Math.floor(Math.random() * tiers.length)];
+    const pool = index.answers.filter((a) => a.tier === tier);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   function match(index, raw) {
     const g = norm(raw);
     if (!g) return null;
@@ -1241,7 +1248,9 @@
     if (game.locked) return;
     const raw = input.value.trim();
     if (!raw) return;
-    const hit = match(game.index, raw);
+    // Test shortcut: typing TEST picks a random accepted answer. It picks a random
+    // rarity first, so every gem and every depth gets tried, not mostly the common ones.
+    const hit = raw.toUpperCase() === "TEST" ? randomAnswer(game.index) : match(game.index, raw);
     if (hit) { endRound(hit); return; }
     // Not a recognized answer: it doesn't use up your one answer, so try again.
     Sound.wrong();
@@ -1494,7 +1503,7 @@
   $("shareBtn").addEventListener("click", share);
 
   // Exposed for tests.
-  window.CORE_TEST = { norm, match, buildIndex, dailyPrompts, dayNumber };
+  window.CORE_TEST = { norm, match, buildIndex, dailyPrompts, dayNumber, randomAnswer };
 
   renderSoundBtn();
   drawCore();

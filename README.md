@@ -28,6 +28,10 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
 
 Open `index.html` in a browser. No build step or server needed.
 
+Testing shortcut: type `TEST` (any case) as an answer and the game picks a random
+accepted answer for that prompt. It picks a random rarity first, so every gem gets tried.
+It works in daily mode too, so a TEST run saves to your stats.
+
 ## Files
 
 - `index.html`: page layout
