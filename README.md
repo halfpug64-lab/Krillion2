@@ -1,6 +1,7 @@
 # Core Sample
 
-A daily trivia game where the rarer your correct answer, the deeper you drill.
+A daily guessing game with loose, everyday prompts ("Name a suit", "Name something you'd see
+at the beach"). The rarer your answer, the deeper you drill.
 
 - 7 prompts a day, 25 seconds each, one answer per prompt
 - If an answer isn't recognized it doesn't count against you; retype while the clock runs
@@ -12,7 +13,7 @@ A daily trivia game where the rarer your correct answer, the deeper you drill.
   either breaks through or settles; the camera zooms in and the edges darken while it sinks
 - Last five seconds of the clock: heartbeat and a red pulse around the screen
 - Answers are scored by rarity and turn up a gem: Pebble (10 pts), Quartz (30),
-  Amethyst (45), Emerald (60), Ruby (85), Diamond (100)
+  Amethyst (45), Emerald (60), Ruby (85), Diamond (100). Each prompt has exactly one Diamond
 - Every point drills 10 m deeper through the rock layers; a perfect dig is 7,000 m
 - The dig log at the end shows your depth, a depth-by-prompt curve, every answer,
   and a copyable emoji result
@@ -37,7 +38,19 @@ It works in daily mode too, so a TEST run saves to your stats.
 - `index.html`: page layout
 - `style.css`: styles (handles iPhone safe areas, phones, tablets, sideways screens)
 - `game.js`: game logic, drill cross-section drawing, answer matching, daily seeding, storage
-- `questions.js`: the prompt bank. Each prompt lists accepted answers in six rarity tiers,
-  most common first. Use `|` to add extra spellings, e.g. `"Ivory Coast|cote d'ivoire"`.
+- `questions.js`: the prompt bank the game reads. It's generated, so don't edit it by hand.
+- `tools/answer-pool.js`: the prompts and every accepted answer, each with a guess at how often
+  people would say it. Use `|` for extra spellings, e.g. `"Swimsuit|bathing suit:20"`.
+- `tools/simulate.js`: simulates 100,000 players answering each prompt, sorts the answers into
+  tiers by how often they came up, makes the single least-picked answer the Diamond, checks that
+  no spelling belongs to two answers, and writes `questions.js`.
 
-Rarity tiers are hand-estimated, not based on real player data.
+## Changing the questions
+
+Edit `tools/answer-pool.js`, then run `node tools/simulate.js` (add `--report` to see every
+prompt's tiers with percentages). Tier cutoffs: Pebble 8%+ of the crowd, Quartz 3%+,
+Amethyst 1%+, Emerald 0.35%+, Ruby below that.
+
+The weights are estimates, not real player data. A few lean on real surveys (pizza toppings,
+ice cream flavors, breakfast foods); the rest are educated guesses. Answers that aren't in the
+pool don't count, so a fair answer can still miss: add it to the pool and rerun.

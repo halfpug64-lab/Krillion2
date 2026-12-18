@@ -12,7 +12,7 @@
     { name: "Amethyst", pts: 45,  color: "#b07cff", why: "Takes some thought",     emoji: "🟪" },
     { name: "Emerald",  pts: 60,  color: "#2fd07a", why: "Most people miss it",    emoji: "🟩" },
     { name: "Ruby",     pts: 85,  color: "#ff3d5e", why: "A deep cut",             emoji: "🟥" },
-    { name: "Diamond",  pts: 100, color: "#86e8ff", why: "Almost nobody says it",  emoji: "💎" },
+    { name: "Diamond",  pts: 100, color: "#86e8ff", why: "The rarest answer",        emoji: "💎" },
   ];
   const MISS_EMOJI = "⬛";
   const LAYERS = [
