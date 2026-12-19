@@ -39,18 +39,21 @@ It works in daily mode too, so a TEST run saves to your stats.
 - `style.css`: styles (handles iPhone safe areas, phones, tablets, sideways screens)
 - `game.js`: game logic, drill cross-section drawing, answer matching, daily seeding, storage
 - `questions.js`: the prompt bank the game reads. It's generated, so don't edit it by hand.
-- `tools/answer-pool.js`: the prompts and every accepted answer, each with a guess at how often
-  people would say it. Use `|` for extra spellings, e.g. `"Swimsuit|bathing suit:20"`.
+- `tools/answer-pool.js`, `answer-pool-2.js`, `answer-pool-3.js`: 122 prompts and about 5,900
+  accepted answers, each with a guess at how often people would say it. Use `|` for extra spellings, e.g. `"Swimsuit|bathing suit:20"`.
 - `tools/simulate.js`: simulates 100,000 players answering each prompt, sorts the answers into
   tiers by how often they came up, makes the single least-picked answer the Diamond, checks that
   no spelling belongs to two answers, and writes `questions.js`.
 
 ## Changing the questions
 
-Edit `tools/answer-pool.js`, then run `node tools/simulate.js` (add `--report` to see every
+Edit any of the `tools/answer-pool*.js` files (or add a prompt to one), then run `node tools/simulate.js` (add `--report` to see every
 prompt's tiers with percentages). Tier cutoffs: Pebble 8%+ of the crowd, Quartz 3%+,
 Amethyst 1%+, Emerald 0.35%+, Ruby below that.
 
 The weights are estimates, not real player data. A few lean on real surveys (pizza toppings,
 ice cream flavors, breakfast foods); the rest are educated guesses. Answers that aren't in the
 pool don't count, so a fair answer can still miss: add it to the pool and rerun.
+
+Matching forgives small typos, plurals, a leading "the/a/my/their", and the prompt's own last
+word on the end, so "tomato soup" counts for "Tomato" on "Name a soup".

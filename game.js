@@ -47,7 +47,7 @@
       .replace(/['\u2019.]/g, "")
       .replace(/[^a-z0-9]+/g, " ")
       .trim()
-      .replace(/^(the|a|an) /, "");
+      .replace(/^(the|a|an|my|your|their|his|her|our) /, "");
   }
 
   function lev(a, b, max) {
@@ -80,7 +80,9 @@
         parts.forEach((p) => { const k = norm(p); if (k) keys.push({ k, ans }); });
       });
     });
-    return { answers, keys };
+    // The prompt's last word ("soup" in "Name a soup"), so "tomato soup" counts as "tomato".
+    const tail = norm(prompt.q).split(" ").pop();
+    return { answers, keys, tail };
   }
 
   function randomAnswer(index) {
@@ -90,14 +92,27 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  // For phrases with the same number of words, every word has to be close on its own,
+  // so "their keys" can't pass for "their way" just because "their" matches.
+  function wordsClose(a, b) {
+    const wa = a.split(" "), wb = b.split(" ");
+    if (wa.length !== wb.length || wa.length < 2) return true;
+    return wa.every((w, i) => w === wb[i] || lev(w, wb[i], allowedTypos(Math.min(w.length, wb[i].length))) <= allowedTypos(Math.min(w.length, wb[i].length)));
+  }
+
   function match(index, raw) {
     const g = norm(raw);
     if (!g) return null;
     const variants = new Set([g]);
-    if (g.endsWith("ies")) variants.add(g.slice(0, -3) + "y");
-    if (g.endsWith("es")) variants.add(g.slice(0, -2));
-    if (g.endsWith("s")) variants.add(g.slice(0, -1));
-    variants.add(g + "s");
+    for (const end of [" " + index.tail, " " + index.tail + "s"]) {
+      if (index.tail && g.endsWith(end) && g.length > end.length) variants.add(g.slice(0, -end.length));
+    }
+    for (const v of [...variants]) {
+      if (v.endsWith("ies")) variants.add(v.slice(0, -3) + "y");
+      if (v.endsWith("es")) variants.add(v.slice(0, -2));
+      if (v.endsWith("s")) variants.add(v.slice(0, -1));
+      variants.add(v + "s");
+    }
     for (const v of variants) {
       const hit = index.keys.find((x) => x.k === v);
       if (hit) return hit.ans;
@@ -107,6 +122,7 @@
       for (const { k, ans } of index.keys) {
         const max = allowedTypos(Math.min(k.length, v.length));
         if (!max) continue;
+        if (!wordsClose(v, k)) continue;
         const d = lev(v, k, max);
         if (d <= max && (d < bestD || (d === bestD && ans.tier < best.tier))) { best = ans; bestD = d; }
       }
