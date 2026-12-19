@@ -837,8 +837,11 @@
       c.squash *= Math.pow(0.02, dt);
       if (Math.random() < 0.8) emit({ world: true, kind: "dust", x: view.cx + rnd(-30, 30), y: c.y - rnd(10, 30), vx: rnd(-20, 20), vy: rnd(-50, -15), size: rnd(1.5, 3), color: "#d9b89a", life: 0.6 });
       if (t >= 1) {
-        // Thud onto a line: will it hold?
-        c.y = target; c.phase = "hold"; c.t0 = now; c.hold = reduceMotion ? 250 : HOLD[c.seg];
+        c.y = target;
+        // Its own line: it smashes on impact. Only lines it will break through make it tremble.
+        if (c.seg >= c.final) { landChunk(c); return; }
+        // Thud onto a line it's going to break through.
+        c.phase = "hold"; c.t0 = now; c.hold = reduceMotion ? 250 : HOLD[c.seg];
         c.squash = 0.2;
         view.shakeBoost = Math.max(view.shakeBoost, 2.5 + c.seg * 0.8);
         Sound.crack(); Sound.heartbeat();
@@ -854,7 +857,6 @@
       c.rotNow = Math.sin(el / 30) * (0.6 + k * 2.6);
       jx = reduceMotion ? 0 : rnd(-1, 1) * (0.5 + k * 2.5);
       if (el >= c.hold) {
-        if (c.seg >= c.final) { landChunk(c); return; }
         // Breaks through and keeps falling.
         Sound.crack();
         lineClass(c.seg, "passed");
@@ -885,6 +887,19 @@
     emit({ world: true, kind: "ring", x: view.cx, y: c.y, size: 70 + tier * 10, color, life: 0.6 });
     if (tier >= 4 && !reduceMotion) { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
     c.onLand && c.onLand();
+    shatterChunk(c);
+  }
+  // The chunk bursts into rock pieces where it landed.
+  function shatterChunk(c) {
+    Sound.crack();
+    chunkDebris(c, 34, 1.5);
+    for (let k = 0; k < 10; k++) {
+      emit({ world: true, kind: "chunk", x: view.cx + rnd(-30, 30), y: c.y - rnd(4, 26), vx: rnd(-260, 260), vy: rnd(-320, -90), g: 700,
+        size: rnd(6, 11), color: k % 2 ? "#a3876f" : "#6d5442", life: rnd(0.7, 1.1), rot: rnd(0, 6), vr: rnd(-14, 14) });
+    }
+    c.el.classList.add("shatter");
+    setTimeout(() => c.el.remove(), 240);
+    if (view.chunk === c) view.chunk = null;
   }
   function crumbleChunk() {
     const c = view.chunk;

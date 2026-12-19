@@ -219,8 +219,21 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
 
 /* Legend + stats */
 .gems { list-style: none; margin: 0; padding: 0; }
-.gems li { display: grid; grid-template-columns: 26px 84px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 15px; animation: rise .4s both; animation-delay: calc(.2s + var(--i) * 60ms); }
+/* Columns are shared by every row and sized to the longest gem name, so names never
+   run into the descriptions, whatever font or text size the phone ends up using. */
+@supports (grid-template-columns: subgrid) {
+  .gems { display: grid; grid-template-columns: auto max-content minmax(0,1fr) auto; column-gap: 10px; }
+  .gems li, .gems li:nth-child(n) { grid-column: 1 / -1; grid-template-columns: subgrid !important; }
+}
+.gems li { display: grid; grid-template-columns: 26px max-content minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 15px; animation: rise .4s both; animation-delay: calc(.2s + var(--i) * 60ms); }
 .gems li:last-child { border-bottom: 0; }
+/* Very narrow screens: the description goes under the name instead of beside it. */
+@media (max-width: 360px) {
+  .gems li { row-gap: 0; }
+  .gems li .gem { grid-row: span 2; }
+  .gems .why { grid-column: 2 / 4; grid-row: 2; }
+  .gems .pts { grid-column: 4; grid-row: 1 / span 2; }
+}
 .gems .why { color: var(--dim); font-size: 14px; }
 .gems .pts { color: var(--sand); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gems li .gem { animation: shimmer 3s ease-in-out infinite; animation-delay: calc(var(--i) * .4s); }
@@ -355,6 +368,9 @@ body.tense .vignette { opacity: 1; }
 .chunk .cracks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
 .chunk .cracks path { fill: none; stroke: #1d120c; stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; stroke-dasharray: 80; stroke-dashoffset: 80; transition: opacity .1s, stroke-dashoffset .25s ease-out; }
 .chunk .cracks path.on { opacity: .9; stroke-dashoffset: 0; }
+.chunk.shatter { animation: shatter .22s ease-out forwards; }
+.chunk.shatter .cracks path { opacity: 1; stroke-dashoffset: 0; transition-duration: .08s; }
+@keyframes shatter { 40% { opacity: 1; filter: brightness(1.6); } to { opacity: 0; filter: brightness(2) blur(3px); } }
 .hint.sinking { color: var(--sand); font-weight: 700; font-size: 14px; animation: sinkpulse 1s ease-in-out infinite; }
 @keyframes sinkpulse { 50% { opacity: .45; } }
 
@@ -379,7 +395,6 @@ body.tense .vignette { opacity: 1; }
   .hud { gap: 4px; padding: 8px 6px 6px; grid-template-columns: 40px auto minmax(0,1fr) auto 40px; }
   .icon { width: 40px; height: 40px; }
   .pip { width: 10px; height: 10px; }
-  .gems li { grid-template-columns: 24px 76px minmax(0,1fr) auto; }
   .big { font-size: 64px; }
   .ring { width: 48px; height: 48px; }
   .ring svg { width: 48px; height: 48px; }
