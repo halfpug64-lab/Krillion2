@@ -645,20 +645,21 @@
   function anchorTarget(ph) {
     const wide = wideMQ.matches;
     if (view.screen === "game") {
-      if (view.suspense) {
-        if (wide) return ph * 0.5;
-        return ($("ask").getBoundingClientRect().bottom + ph) / 2 + 30;
+      const hud = document.querySelector(".hud").getBoundingClientRect().bottom;
+      const rv = $("reveal"), ar = $("answerRow");
+      // Answer sinking (or just landed): the question card is gone, so the chunk
+      // sits a little above the middle with the lines it's heading for below it.
+      if (view.suspense || (rv.classList.contains("hidden") && (ar.classList.contains("hidden") || ar.classList.contains("leave")))) {
+        return wide ? ph * 0.4 : hud + (ph - hud) * 0.36;
       }
       if (wide) return ph * 0.3;
-      const hud = document.querySelector(".hud").getBoundingClientRect().bottom;
-      const rv = $("reveal");
       if (!rv.classList.contains("hidden")) {
         // Result showing: pan up so the drill works in the gap above the card.
         return Math.max(hud + 40, Math.min(hud + 90, rv.getBoundingClientRect().top - 310));
       }
-      const ar = $("answerRow");
-      const b = ar.classList.contains("hidden") ? $("ask").getBoundingClientRect().bottom + 20 : ar.getBoundingClientRect().bottom;
-      return Math.max(130, Math.min(ph - 310, b + (view.cur < 1 ? 80 : 36)));
+      // Answering: the drill waits just under the (centered) question card.
+      const b = ar.getBoundingClientRect().bottom;
+      return Math.max(130, Math.min(ph - 90, b + (view.cur < 1 ? 96 : 40)));
     }
     if (view.screen === "home") return wide ? ph * 0.62 : ph * 0.24;
     return wide ? ph * 0.42 : ph * 0.24;
@@ -823,7 +824,9 @@
     const c = view.chunk;
     if (!c) return;
     if (c.done) {
-      if (yFor(view.cur) >= c.y - 14) crumbleChunk();
+      // Just hit its line: the squash eases off while it sits there cracking, before it breaks.
+      c.squash *= Math.pow(0.004, dt);
+      placeChunk(0);
       return;
     }
     const el = now - c.t0;
@@ -867,38 +870,73 @@
     }
     placeChunk(jx);
   }
+  // Hits its own line: a hard thud, cracks race across it, a short beat, then it breaks apart.
+  const BREAK_DELAY = 540;
   function landChunk(c) {
     c.done = true;
-    c.rotNow = 0; c.squash = 0.28;
+    view.landY = c.y;
+    c.rotNow = 0; c.squash = 0.3;
     placeChunk(0);
     view.suspense = false;
     document.body.classList.remove("tense");
     if (view.riser) { view.riser.stop(); view.riser = null; }
     const tier = c.final;
     Sound.impact(tier);
-    view.shakeBoost = 6 + tier * 1.6;
+    view.shakeBoost = 5 + tier * 1.2;
     lineClass(tier, "hit");
-    const color = TIERS[tier].color;
-    for (let k = 0; k < 24 + tier * 8; k++) {
-      const a = rnd(3.2, 6.2), sp = rnd(90, 260 + tier * 30);
-      emit({ world: true, kind: k % 2 ? "shard" : "spark", x: view.cx, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 320, drag: 0.96,
+    chunkDebris(c, 10, 0.7);
+    emit({ world: true, kind: "ring", x: view.cx, y: c.y, size: 60 + tier * 10, color: TIERS[tier].color, life: 0.5 });
+    // Cracks spread across the whole chunk, one after another.
+    for (let k = c.cracks; k < 5; k++) setTimeout(() => { if (!c.broken) setCracks(c, k + 1); }, reduceMotion ? 0 : 40 + (k - c.cracks) * 85);
+    setTimeout(() => breakChunk(c), reduceMotion ? 0 : BREAK_DELAY);
+  }
+
+  // Pieces of the chunk, cut roughly along its crack lines (percent of its box).
+  const PIECES = [
+    "0 0, 23% 0, 25% 36%, 19% 56%, 0 54%",
+    "0 54%, 19% 56%, 28% 100%, 0 100%",
+    "23% 0, 45% 0, 49% 26%, 42% 46%, 51% 76%, 46% 100%, 28% 100%, 19% 56%, 25% 36%",
+    "45% 0, 71% 0, 64% 31%, 73% 51%, 67% 100%, 46% 100%, 51% 76%, 42% 46%, 49% 26%",
+    "71% 0, 100% 0, 100% 41%, 81% 38%, 73% 51%, 64% 31%",
+    "73% 51%, 81% 38%, 100% 41%, 100% 100%, 67% 100%",
+  ];
+  function breakChunk(c) {
+    // Left the game (or skipped ahead) before it broke: nothing to do.
+    if (c.broken || view.chunk !== c) return;
+    c.broken = true;
+    const tier = c.final, color = TIERS[tier].color;
+    // The gem comes out of the break.
+    c.onLand && c.onLand();
+    Sound.crack(); Sound.thump();
+    view.shakeBoost = Math.max(view.shakeBoost, 4 + tier * 1.4);
+    if (tier >= 4 && !reduceMotion) { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+    for (let k = 0; k < 22 + tier * 8; k++) {
+      const a = rnd(3.2, 6.2), sp = rnd(90, 240 + tier * 30);
+      emit({ world: true, kind: k % 2 ? "shard" : "spark", x: view.cx, y: c.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 320, drag: 0.96,
         size: rnd(2, 5), color: k % 3 ? color : "#fff", life: rnd(0.5, 1.1), rot: rnd(0, 6), vr: rnd(-6, 6) });
     }
-    emit({ world: true, kind: "ring", x: view.cx, y: c.y, size: 70 + tier * 10, color, life: 0.6 });
-    if (tier >= 4 && !reduceMotion) { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
-    c.onLand && c.onLand();
-    shatterChunk(c);
-  }
-  // The chunk bursts into rock pieces where it landed.
-  function shatterChunk(c) {
-    Sound.crack();
-    chunkDebris(c, 34, 1.5);
-    for (let k = 0; k < 10; k++) {
-      emit({ world: true, kind: "chunk", x: view.cx + rnd(-30, 30), y: c.y - rnd(4, 26), vx: rnd(-260, 260), vy: rnd(-320, -90), g: 700,
-        size: rnd(6, 11), color: k % 2 ? "#a3876f" : "#6d5442", life: rnd(0.7, 1.1), rot: rnd(0, 6), vr: rnd(-14, 14) });
+    chunkDebris(c, 26, 1.3);
+    if (!reduceMotion) {
+      // Real pieces of the chunk (text and all) pop apart and tumble down.
+      const base = c.el.style.transform;
+      PIECES.forEach((poly, i) => {
+        const p = c.el.cloneNode(true);
+        p.removeAttribute("id");
+        p.classList.add("piece");
+        p.style.clipPath = `polygon(${poly})`;
+        coreInner.appendChild(p);
+        const side = [-1, -1, -0.35, 0.35, 1, 1][i];
+        const top = i % 2 === 0 && i !== 2 ? 1 : i === 2 || i === 3 ? 0.6 : 0.2;
+        const dx = side * rnd(50, 110), up = -rnd(40, 90) * top - 15, down = rnd(150, 240), r = side * rnd(25, 80) + rnd(-15, 15);
+        const anim = p.animate([
+          { transform: `${base}`, opacity: 1 },
+          { transform: `${base} translate(${(dx * 0.45).toFixed(1)}px, ${up.toFixed(1)}px) rotate(${(r * 0.4).toFixed(1)}deg)`, opacity: 1, offset: 0.3, easing: "ease-in" },
+          { transform: `${base} translate(${dx.toFixed(1)}px, ${down.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`, opacity: 0 },
+        ], { duration: rnd(900, 1150), easing: "cubic-bezier(.2,.6,.4,1)", fill: "forwards" });
+        anim.onfinish = () => p.remove();
+      });
     }
-    c.el.classList.add("shatter");
-    setTimeout(() => c.el.remove(), 240);
+    c.el.remove();
     if (view.chunk === c) view.chunk = null;
   }
   function crumbleChunk() {
@@ -910,6 +948,7 @@
   }
   // Stop any sinking in progress (leaving, or skipping ahead).
   function endSuspense() {
+    view.landY = null;
     if (view.riser) { view.riser.stop(); view.riser = null; }
     view.suspense = false;
     document.body.classList.remove("tense");
@@ -970,8 +1009,10 @@
     const ph = core.clientHeight;
     const target = anchorTarget(ph);
     view.anchor = view.anchor === null || reduceMotion ? target : view.anchor + (target - view.anchor) * Math.min(1, dt * 5);
-    const focusT = view.chunk && !view.chunk.done ? view.chunk.y : yFor(view.cur);
-    const followNow = view.camY === null || reduceMotion || (view.tween && !view.suspense);
+    // Where it landed stays in view through the hit and the break, until the drill gets there.
+    if (view.landY != null && !view.tween && yFor(view.cur) >= view.landY - 1) view.landY = null;
+    const focusT = view.chunk && !view.chunk.done ? view.chunk.y : view.landY != null ? view.landY : yFor(view.cur);
+    const followNow = view.camY === null || reduceMotion || (view.tween && !view.suspense && view.landY == null);
     view.camY = followNow ? focusT : view.camY + (focusT - view.camY) * Math.min(1, dt * 7);
     const zT = view.suspense && !reduceMotion ? 1.14 : 1;
     view.z += (zT - view.z) * Math.min(1, dt * 3);
@@ -1058,6 +1099,7 @@
   // ================= Screens =================
   const screens = { home: $("screenHome"), game: $("screenGame"), end: $("screenEnd") };
   function show(name) {
+    view.landY = null;
     view.screen = name;
     document.body.className = name;
     Object.entries(screens).forEach(([k, el]) => {
@@ -1164,6 +1206,7 @@
   // Each prompt: the card shows it, the drill lowers into place, then the clock starts.
   // The input is focused right away (inside the tap) so the iPhone keyboard opens.
   function startRound() {
+    view.landY = null;
     const prompt = window.OUTLIER_PROMPTS[game.picks[game.round]];
     game.prompt = prompt;
     game.index = buildIndex(prompt);
@@ -1179,8 +1222,8 @@
     const hint = document.querySelector("#ask .hint");
     hint.textContent = "▾ rarer answers drill deeper ▾";
     hint.classList.remove("sinking");
-    $("ask").classList.remove("hidden");
-    $("answerRow").classList.remove("hidden");
+    $("ask").classList.remove("hidden", "leave");
+    $("answerRow").classList.remove("hidden", "leave");
     $("reveal").classList.add("hidden");
     $("giveUp").classList.remove("hidden");
     setRing(1, SECONDS, false);
@@ -1295,7 +1338,18 @@
     const target = setGems(game.results);
     view.shown = Math.min(view.shown, view.gems.length);
     buildReveal(hit, why, tier, pts);
-    $("answerRow").classList.add("hidden");
+    if (hit && !reduceMotion) {
+      // The question card and answer box slide away together: the screen is just the answer falling.
+      const ask = $("ask"), ar = $("answerRow");
+      ask.classList.add("leave"); ar.classList.add("leave");
+      setTimeout(() => {
+        if (ask.classList.contains("leave")) ask.classList.add("hidden");
+        if (ar.classList.contains("leave")) ar.classList.add("hidden");
+      }, 320);
+    } else {
+      $("answerRow").classList.add("hidden");
+      if (hit) $("ask").classList.add("hidden");
+    }
 
     if (hit) {
       // Nothing is revealed until the chunk settles on its line.
@@ -1506,6 +1560,13 @@
   $("playPractice").addEventListener("click", () => startGame("practice"));
   $("againBtn").addEventListener("click", () => startGame("practice"));
   $("guessForm").addEventListener("submit", onGuess);
+  // While a phone's keyboard is open, the question card goes back to the top so
+  // the answer box can't end up under the keyboard.
+  if (window.visualViewport) {
+    const kbd = () => document.body.classList.toggle("kbd", visualViewport.height < window.innerHeight * 0.8);
+    visualViewport.addEventListener("resize", kbd);
+    kbd();
+  }
   // Test shortcut: typing TEST swaps it for a random accepted answer, ready to submit.
   // It picks a random rarity first, so every gem gets tried, not mostly the common ones.
   $("guessInput").addEventListener("input", (e) => {

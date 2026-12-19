@@ -174,6 +174,16 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; max-w
 /* On upright phones the result card sits at the bottom, leaving the middle
    of the screen to the chunk and the drill. */
 #screenGame .reveal { margin-top: auto; margin-bottom: 0; }
+/* The question card and answer box sit in the middle of the screen. */
+#screenGame .ask { margin-top: auto; }
+#screenGame .answer { margin-bottom: auto; }
+body.kbd #screenGame .ask { margin-top: 0; }
+body.kbd #screenGame .answer { margin-bottom: 0; }
+/* Once the answer is in, the card slides away. */
+#screenGame .ask.leave, #screenGame .answer.leave { animation: askleave .3s ease-in forwards; pointer-events: none; }
+#screenGame .answer.leave { animation-name: answerleave; }
+@keyframes answerleave { to { opacity: 0; transform: translateY(30px) scale(.96); } }
+@keyframes askleave { to { opacity: 0; transform: translateY(-40px) scale(.96); } }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -359,7 +369,7 @@ body.tense .vignette { opacity: 1; }
 @keyframes danger { 0%, 100% { opacity: .55; } 15% { opacity: 1; } 35% { opacity: .7; } 50% { opacity: .95; } }
 .flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; background: #fff7e6; opacity: 0; }
 .flash.go { animation: flash .6s ease-out; }
-@keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: .38; } 100% { opacity: 0; } }
 .flygem { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255,255,255,.8)); }
 .flygem svg { display: block; }
 
@@ -368,9 +378,8 @@ body.tense .vignette { opacity: 1; }
 .chunk .cracks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
 .chunk .cracks path { fill: none; stroke: #1d120c; stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; stroke-dasharray: 80; stroke-dashoffset: 80; transition: opacity .1s, stroke-dashoffset .25s ease-out; }
 .chunk .cracks path.on { opacity: .9; stroke-dashoffset: 0; }
-.chunk.shatter { animation: shatter .22s ease-out forwards; }
-.chunk.shatter .cracks path { opacity: 1; stroke-dashoffset: 0; transition-duration: .08s; }
-@keyframes shatter { 40% { opacity: 1; filter: brightness(1.6); } to { opacity: 0; filter: brightness(2) blur(3px); } }
+.chunk.piece { pointer-events: none; animation: none; }
+.chunk.piece .cracks path { transition: none; }
 .hint.sinking { color: var(--sand); font-weight: 700; font-size: 14px; animation: sinkpulse 1s ease-in-out infinite; }
 @keyframes sinkpulse { 50% { opacity: .45; } }
 
