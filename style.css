@@ -282,7 +282,15 @@ h2 { font: 800 22px/1.1 var(--display); margin: 0 0 10px; color: var(--sand); }
 .others { margin-top: 10px; font-size: 14px; color: var(--dim); }
 .others p { margin: 6px 0; }
 .others .picks { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--ink); }
-.others .chip { animation: rise .4s both; animation-delay: calc(.4s + var(--i) * 80ms); }
+.others .chip { animation: rise .4s both; animation-delay: calc(var(--i) * 80ms); }
+.peek {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px;
+  font: inherit; font-weight: 700; font-size: 14px; color: var(--ink);
+  background: rgba(255, 255, 255, 0.06); border: 1.5px dashed rgba(134, 232, 255, 0.55); border-radius: 999px;
+  cursor: pointer; animation: rise .4s .4s both; -webkit-tap-highlight-color: transparent;
+}
+.peek:hover { background: rgba(134, 232, 255, 0.12); }
+.peek:active { transform: scale(0.97); }
 
 /* ---------- End ---------- */
 .big { font: 900 76px/.95 var(--display); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }

@@ -89,7 +89,7 @@ module.exports = [
     Water|drowning|deep water:2.5; Rats|mice:2.5; Dogs:2; Failure:2; Thunder|lightning|storms:2; Dentist:2;
     Bees|wasps:2; Being alone|loneliness:1.5; Monsters:1.5; Ocean:1.5; Cockroaches|roaches:1.5; Fire:1; Crowds:1;
     Rejection:0.8; Doctors:0.6; Commitment:0.6; Zombies:0.6; Dolls|creepy dolls:0.6; Germs:0.6; Aliens:0.4;
-    Tests|exams:0.4; Taxes|irs:0.3; Holes|trypophobia:0.3; Their mom|mom:0.3; Change:0.3; Birds:0.3;
+    Exams|tests:0.4; Taxes|irs:0.3; Holes|trypophobia:0.3; Their mom|mom:0.3; Change:0.3; Birds:0.3;
     Elevators:0.3; Bridges:0.2; Long words:0.05` },
 
   { q: "Name an animal you'd find on a farm", a: `

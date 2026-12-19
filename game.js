@@ -1248,9 +1248,7 @@
     if (game.locked) return;
     const raw = input.value.trim();
     if (!raw) return;
-    // Test shortcut: typing TEST picks a random accepted answer. It picks a random
-    // rarity first, so every gem and every depth gets tried, not mostly the common ones.
-    const hit = raw.toUpperCase() === "TEST" ? randomAnswer(game.index) : match(game.index, raw);
+    const hit = match(game.index, raw);
     if (hit) { endRound(hit); return; }
     // Not a recognized answer: it doesn't use up your one answer, so try again.
     Sound.wrong();
@@ -1324,9 +1322,17 @@
     }
     const common = game.index.answers.filter((a) => a.tier === 0).slice(0, 3);
     $("othersBox").innerHTML =
-      `<p>Rare answers you could have used:</p><div class="picks">${rare.map((a, i) => `<span class="chip" style="--i:${i}">${gemSVG(a.tier, 18)}${esc(a.display)}</span>`).join("")}</div>` +
+      `<p>Rare answers you could have used:</p>` +
+      `<button class="peek" id="peekBtn" type="button">${gemSVG(5, 16, "")}Press to reveal</button>` +
+      `<div class="picks hidden" id="rarePicks">${rare.map((a, i) => `<span class="chip" style="--i:${i}">${gemSVG(a.tier, 18)}${esc(a.display)}</span>`).join("")}</div>` +
       `<p>Most people say: ${common.map((a) => esc(a.display)).join(", ")}. ${game.index.answers.length} answers accepted.</p>`;
     $("nextBtn").textContent = game.round >= ROUNDS ? "See your dig log" : "Next prompt";
+    // Rare answers stay hidden until asked for.
+    $("peekBtn").onclick = () => {
+      Sound.tick();
+      $("peekBtn").remove();
+      $("rarePicks").classList.remove("hidden");
+    };
   }
 
   function showReveal(hit, pts) {
@@ -1485,6 +1491,13 @@
   $("playPractice").addEventListener("click", () => startGame("practice"));
   $("againBtn").addEventListener("click", () => startGame("practice"));
   $("guessForm").addEventListener("submit", onGuess);
+  // Test shortcut: typing TEST swaps it for a random accepted answer, ready to submit.
+  // It picks a random rarity first, so every gem gets tried, not mostly the common ones.
+  $("guessInput").addEventListener("input", (e) => {
+    if (!game || !game.index || e.target.value.trim().toUpperCase() !== "TEST") return;
+    e.target.value = randomAnswer(game.index).display;
+    e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+  });
   $("giveUp").addEventListener("click", () => {
     Sound.unlock();
     if (game.waiting) { game.waiting = false; game.locked = false; }

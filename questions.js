@@ -100,7 +100,7 @@ window.OUTLIER_PROMPTS = [
     // Emerald
     ["Fire","Crowds","Rejection","Germs","Doctors","Zombies","Dolls|creepy dolls","Commitment"],
     // Ruby
-    ["Aliens","Tests|exams","Change","Elevators","Their mom|mom","Holes|trypophobia","Birds","Taxes|irs","Bridges"],
+    ["Aliens","Exams|tests","Change","Elevators","Their mom|mom","Holes|trypophobia","Birds","Taxes|irs","Bridges"],
     // Diamond
     ["Long words"]
   ] },
